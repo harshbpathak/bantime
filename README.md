@@ -53,8 +53,10 @@ run 12 (Flagsmith: "bantime main lab run 2"):
 The A/A interval includes zero, as it should for two identical arms. The knock and guess counts
 fall sharply under `ban_24h` and `tarpit`, but a blocked or held address cannot knock or guess,
 so those secondaries favour the treatments by construction and are not the result. Event counts
-reconcile exactly: Flagsmith's sums equal what the hosts delivered. Full tables are under
-[Results](#results).
+reconcile exactly: in every experiment, Flagsmith's sums equal what the hosts delivered. About 3 %
+of queued events (215 of 7,013 in the main experiment) were dropped by the hosts' at-most-once
+sender after a send with no confirmed reply. They are never re-sent, so Flagsmith's counts can
+only be slightly low, never inflated. Full tables are under [Results](#results).
 
 ## Run it
 
