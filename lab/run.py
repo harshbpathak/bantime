@@ -330,13 +330,13 @@ print(json.dumps({'opened': len(socks), 'held': len(socks) - cut, 'cut': cut, 'p
 def killswitch(a) -> None:
     admin_from_env(a)  # checks the key and exports it as BANTIME_ADMIN_KEY for the child
     sh(sys.executable, "-m", "bantime", "killswitch", a.state, "--flagsmith-url", a.flagsmith,
-       "--project", PROJECT, "--environment", ENVIRONMENT)
+       "--project", PROJECT, "--environment", a.environment)
 
 
 def ship(a) -> None:
     admin = admin_from_env(a)
     proj = admin.find_project(PROJECT)
-    env = next(e for e in admin.environments(proj["id"]) if e["name"] == ENVIRONMENT)
+    env = next(e for e in admin.environments(proj["id"]) if e["name"] == a.environment)
     feat = admin.find_feature(proj["id"], provision.FLAG_MAIN)
     _feat, opts = admin.ensure_mv_flag(proj["id"], provision.FLAG_MAIN, provision.CONTROL_JSON, {})
     active = admin.active_experiment(env["api_key"], feat["id"])
@@ -406,6 +406,9 @@ def main() -> None:
     ap.add_argument("--planted-seconds", type=float, default=float(os.environ.get("BT_PLANTED_SECONDS", 600)),
                     help="planted: seconds the reactive bots run; must cover their start spread, the 24 lab "
                          "hour window and one return interval (default $BT_PLANTED_SECONDS or %(default)g)")
+    ap.add_argument("--environment", default=ENVIRONMENT,
+                    help=f"killswitch/ship: Flagsmith environment (default {ENVIRONMENT!r}; "
+                         f"use {PLANTED_ENVIRONMENT!r} after `planted`)")
     ap.add_argument("--variant", default="ban_24h", help="for ship: control, ban_24h or tarpit")
     ap.add_argument("--no-refresh", action="store_true",
                     help="report: read results without asking Flagsmith to recompute")

@@ -4,6 +4,7 @@ var/
 lab/.env
 lab/hosts.env
 lab/out/
+site/
 deploy/flagsmith/.env
 
 # python

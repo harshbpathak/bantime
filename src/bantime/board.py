@@ -4,6 +4,9 @@
     GET /api/board    everything the page shows, as JSON
     GET /healthz      liveness
 
+`bantime board --snapshot PATH --export DIR` writes the same page as a static site instead
+(index.html, static/*, api/board.json; relative URLs, so it works under a sub-path).
+
 Two modes. Live: built from Flagsmith with the organisation key. Snapshot (`--snapshot PATH`):
 serves a board.json written by `bantime report`, needs no key, and re-reads the file when it
 changes. The payload contract is docs/board-payload.md.
@@ -266,6 +269,53 @@ def make_server(data, bind: str = "127.0.0.1", port: int = 0) -> ThreadingHTTPSe
     srv = ThreadingHTTPServer((bind, port), make_handler(data))
     srv.daemon_threads = True
     return srv
+
+
+EXPORT_DATA = "api/board.json"
+
+
+def export(snapshot: str, out_dir: str) -> list[str]:
+    """Write a static copy of the board built from a snapshot board.json into out_dir.
+
+    The site is index.html, static/<assets> and api/board.json, all referenced by relative URLs,
+    so it can be hosted under a sub-path (e.g. GitHub Pages). The dev fixtures are never copied.
+    Raises ValueError if the snapshot is not a JSON object or anything in it looks like an address
+    or a key. Returns the written paths, relative to out_dir.
+    """
+    with open(snapshot, encoding="utf-8") as f:
+        obj = json.load(f)
+    if not isinstance(obj, dict):
+        raise ValueError("board.json is not a JSON object")
+    obj.setdefault("mode", "snapshot")
+    obj["error"] = obj.get("error")
+    found = leaks(obj)
+    if found or scrub(obj) != obj:
+        raise ValueError(f"snapshot contains {len(found)} string(s) that look like an address or a key; not exporting")
+
+    page = _static("index.html").decode("utf-8")
+    head = ('<meta charset="utf-8">\n'
+            f'<meta http-equiv="Content-Security-Policy" content="{CSP}">\n'
+            '<meta name="referrer" content="no-referrer">\n'
+            f'<meta name="bantime-data" content="{EXPORT_DATA}">')
+    if '<meta charset="utf-8">' not in page:
+        raise ValueError("index.html has no charset meta to anchor the export metadata")
+    page = page.replace('<meta charset="utf-8">', head, 1).replace('href="api/board"', f'href="{EXPORT_DATA}"')
+
+    files: dict[str, bytes] = {"index.html": page.encode("utf-8"),
+                               EXPORT_DATA: (json.dumps(obj, indent=1) + "\n").encode("utf-8")}
+    for entry in resources.files("bantime").joinpath("board_static").iterdir():
+        name = entry.name
+        ext = "." + name.rsplit(".", 1)[-1] if "." in name else ""
+        if entry.is_file() and name != "index.html" and ext in TYPES:  # skips dev/ (a directory)
+            files[f"static/{name}"] = entry.read_bytes()
+
+    root = os.path.abspath(out_dir)
+    for rel, body in files.items():
+        dest = os.path.join(root, *rel.split("/"))
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        with open(dest, "wb") as f:
+            f.write(body)
+    return sorted(files)
 
 
 def serve(s: BoardSettings) -> None:

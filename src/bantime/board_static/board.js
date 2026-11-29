@@ -15,6 +15,12 @@
   const FIXTURE = rawFixture && /^[a-z0-9-]{1,40}$/.test(rawFixture) ? rawFixture : null;
   const BAD_FIXTURE = rawFixture !== null && !FIXTURE;
   const FILM = params.has("film");
+  // Where the payload lives, relative to the page so the board also works under a sub-path.
+  // The live server answers at api/board; a static export (bantime board --export) sets
+  // <meta name="bantime-data" content="api/board.json"> in its copy of index.html.
+  const dataMeta = document.querySelector('meta[name="bantime-data"]');
+  const DATA_PATH = (dataMeta && /^[a-z0-9][a-z0-9_./-]{0,80}$/.test(dataMeta.content) && dataMeta.content.indexOf("..") < 0)
+    ? dataMeta.content : "api/board";
   const POLL_MS = 30000;
   const STALE_PAGE_S = 300;      // the board rebuilds every 30 s; 5 min old means something is stuck
   const STALE_RESULTS_S = 3600;  // Flagsmith recompute older than an hour
@@ -810,7 +816,7 @@
   let timer = null;
   async function load() {
     if (BAD_FIXTURE) { renderFatal("Bad fixture name", "Fixture names are lower-case letters, digits and dashes."); return; }
-    const url = FIXTURE ? new URL("dev/" + FIXTURE + ".json", SCRIPT_SRC).href : "/api/board";
+    const url = FIXTURE ? new URL("dev/" + FIXTURE + ".json", SCRIPT_SRC).href : DATA_PATH;
     let d;
     try {
       const r = await fetch(url, { cache: "no-store", credentials: "same-origin" });
@@ -821,7 +827,7 @@
       const why = (e && e.message) || "network error";
       if (FIXTURE) renderFatal("Fixture not found", `dev/${FIXTURE}.json could not be loaded (${why}). Fixtures are served only by the dev preview server, never by bantime board.`);
       else if (last) render(last, why);
-      else renderFatal("Could not load the board's data", `The request to /api/board failed (${why}). Retrying every 30 seconds.`);
+      else renderFatal("Could not load the board's data", `The request to ${DATA_PATH} failed (${why}). Retrying every 30 seconds.`);
       return schedule();
     }
     if (FIXTURE) fixtureRebase(d);

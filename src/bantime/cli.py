@@ -412,9 +412,20 @@ def cmd_killswitch(args) -> int:
 def cmd_board(args) -> int:
     from bantime.board import BoardSettings, serve
 
+    if args.export and not args.snapshot:
+        return ui.error("--export needs --snapshot PATH",
+                        "the static board is built from a board.json written by `bantime report`; no key is used")
     if args.snapshot:
         if not Path(args.snapshot).is_file():
             return ui.error(f"snapshot file {args.snapshot} not found", "run `bantime report` (it writes board.json)")
+        if args.export:
+            from bantime.board import export
+            try:
+                written = export(args.snapshot, args.export)
+            except ValueError as exc:
+                return ui.error(f"export refused: {exc}", "regenerate board.json with `bantime report`")
+            ui.ok(f"static board written to {args.export} ({len(written)} files: {', '.join(written)})")
+            return 0
         logging.basicConfig(level=logging.INFO, format="%(asctime)s board %(levelname)s %(message)s")
         serve(BoardSettings(flagsmith_url="", api_key="", project=args.project, environment=args.environment,
                             snapshot=args.snapshot, port=args.port, bind=args.bind))
@@ -543,6 +554,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--port", type=int, default=8150)
     s.add_argument("--bind", default="0.0.0.0")
     s.add_argument("--snapshot", metavar="PATH", help="serve a board.json written by `bantime report` (no key needed)")
+    s.add_argument("--export", metavar="DIR", help="with --snapshot: write a static copy of the board to DIR and exit")
     s.set_defaults(fn=cmd_board)
     return p
 
