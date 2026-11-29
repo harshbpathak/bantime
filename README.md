@@ -90,7 +90,17 @@ The full transcript is in
 
 ## Run it
 
-No Docker and no Flagsmith key needed: the results board on the recorded lab run 12 figures
+On a Debian or Ubuntu server, one line installs Bantime and everything it needs:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/harshbpathak/bantime/main/scripts/install.sh | sudo sh
+```
+
+It took 58 seconds in a clean Debian 12 container, including the apt packages and the pip
+install from GitHub. It stops before `bantime init` and prints the next commands; it never
+asks for keys. Then follow [Quick start: a real server](#quick-start-a-real-server).
+
+To look at the results without a server: no Docker and no Flagsmith key needed: the results board on the recorded lab run 12 figures
 (labelled LAB SIMULATION throughout; files in `examples/lab-run-12/`).
 
 ```sh
