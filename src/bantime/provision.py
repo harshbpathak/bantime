@@ -11,7 +11,8 @@ Idempotent: re-running finds what exists and adds only what is missing.
               bantime_knocks    Count, lower is better        (secondary)
               bantime_guesses   Count, lower is better        (secondary)
     segments  trusted-networks    identities whose /24 is on the owner's trusted list
-              production-servers  identities first seen by hosts in the "production" group
+              production-servers  identities first seen by hosts in the "production" group,
+                                  which is every host on the default group
     overrides trusted-networks -> {"mode": "allow"} on every policy flag, created before the
               experiments start, so it outranks the experiment's own override
     experiments  one per policy flag, created (and optionally started)
@@ -115,13 +116,19 @@ def trusted_net_hashes(salt: bytes, cidrs: list[str]) -> list[str]:
 
 
 def trusted_rules(hashes: list[str]) -> list[dict]:
-    conditions = [{"property": "bt_trusted", "operator": "EQUAL", "value": "true"}]
-    for i in range(0, len(hashes), IN_CHUNK):
-        conditions.append({"property": TRAIT_NET_PLAIN, "operator": "IN", "value": ",".join(hashes[i:i + IN_CHUNK])})
+    """Segment rules: the identity's `bt_net_plain` trait (its hashed /24) is one of `hashes`.
+    With no hashes it keeps one IN condition on an empty list, which matches no identity."""
+    conditions = [{"property": TRAIT_NET_PLAIN, "operator": "IN", "value": ",".join(hashes[i:i + IN_CHUNK])}
+                  for i in range(0, len(hashes), IN_CHUNK)]
+    if not conditions:
+        conditions = [{"property": TRAIT_NET_PLAIN, "operator": "IN", "value": ""}]
     return [{"type": "ALL", "rules": [{"type": "ANY", "conditions": conditions}]}]
 
 
 def production_rules() -> list[dict]:
+    """`bt_host_group == production`. Every host's default group is "production" (see
+    `bantime init --host-group`), so this segment matches every host left on the default: an
+    override here is only a staged rollout if some hosts were given another group."""
     return [{"type": "ALL", "rules": [{"type": "ANY", "conditions": [
         {"property": "bt_host_group", "operator": "EQUAL", "value": "production"}]}]}]
 

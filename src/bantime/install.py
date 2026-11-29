@@ -59,6 +59,19 @@ timeout = 60
 """
 
 
+FINDTIME_SECONDS = 600  # fail2ban's sshd default, 10m
+# Lab only: the lab bots' guesses are full SSH connections a fraction of a second apart, a pace
+# that is not time-scaled, so a scaled findtime of about 2 s would let a burst slip through.
+# This floor still catches a burst while slow workers (one guess every few lab minutes) stay under it.
+LAB_FINDTIME_FLOOR = 30
+
+
+def findtime_value(cfg: C.Config) -> str:
+    if cfg.policy.time_scale == 1:
+        return "10m"
+    return str(max(LAB_FINDTIME_FLOOR, int(round(cfg.scaled(FINDTIME_SECONDS)))))
+
+
 def jail_local(cfg: C.Config, *, backend: str, logpath: str | None, shipped_note: str = "",
                ban_seconds: float | None = None) -> str:
     ban = int(round(cfg.scaled(ban_seconds if ban_seconds is not None else cfg.policy.default_seconds)))
@@ -80,7 +93,7 @@ def jail_local(cfg: C.Config, *, backend: str, logpath: str | None, shipped_note
         lines.append(f"logpath  = {logpath}")
     lines += [
         "maxretry = 5",
-        "findtime = 10m",
+        f"findtime = {findtime_value(cfg)}",
         f"bantime  = {ban}",
         "action   = bantime",
         f"ignoreip = {ignore}",
@@ -165,6 +178,30 @@ class InitPlan:
     logpath: str | None
     files: dict[str, str] = field(default_factory=dict)
     added_trusted: list[str] = field(default_factory=list)
+    replaced_salt: bool = False  # a different salt was already installed and is overwritten
+
+
+def salt_mode_problem(mode: int) -> tuple[str, str] | None:
+    """('refuse' | 'warn', reason) for a salt file's permission bits, or None if private."""
+    if mode & 0o006:
+        return "refuse", f"is readable or writable by every user (mode {mode & 0o777:04o}); run `chmod 600` on it first"
+    if mode & 0o060:
+        return "warn", f"is accessible to its group (mode {mode & 0o777:04o}); `chmod 600` is safer"
+    return None
+
+
+def read_salt_file(path: str | os.PathLike) -> tuple[str, list[str]]:
+    """Read the fleet salt from a file for `bantime init --salt-file`, so it never appears on a
+    command line. Refuses a world-accessible file. Returns (salt, warnings)."""
+    p = Path(path)
+    warnings: list[str] = []
+    if os.name == "posix":
+        problem = salt_mode_problem(p.stat().st_mode)
+        if problem and problem[0] == "refuse":
+            raise ValueError(f"salt file {p} {problem[1]}")
+        if problem:
+            warnings.append(f"salt file {p} {problem[1]}")
+    return identity.load_salt(p).decode("ascii"), warnings
 
 
 def detect_backend(root: Path, auth_log: str | None) -> tuple[str, str | None, str]:
@@ -191,10 +228,12 @@ def plan(root: Path, cfg: C.Config, *, salt: str | None, auth_log: str | None, t
     backend, logpath, auth_src = detect_backend(root, auth_log)
     cfg.watcher.auth_log = auth_src
     salt_path = root / cfg.privacy.salt_file.lstrip("/")
-    if salt is None and salt_path.exists():
-        salt = salt_path.read_text().strip()
+    existing = salt_path.read_text().strip() if salt_path.exists() else None
+    replaced = salt is not None and existing is not None and salt != existing
+    if salt is None:
+        salt = existing
     p = InitPlan(root=root, cfg=cfg, salt=salt or identity.new_salt(), backend=backend, logpath=logpath,
-                 added_trusted=added)
+                 added_trusted=added, replaced_salt=replaced)
     bin_path = bantime_bin()
     conf_path = C.DEFAULT_CONFIG_PATH.as_posix()
     p.files = {

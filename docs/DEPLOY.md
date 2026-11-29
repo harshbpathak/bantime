@@ -68,23 +68,29 @@ Put the same organisation key into `BANTIME_BOARD_KEY` in `deploy/flagsmith/.env
 
 ## 3. Each host
 
-Through SSH (keep the provider console open in another tab):
+Copy the salt to the host first (`scp fleet.salt <host>:`), then through SSH (keep the
+provider console open in another tab):
 
 ```sh
-# The package is not published yet and the name "bantime" on PyPI is unchecked. Set PKG to
-# whatever it is published as, or to the repository: PKG="git+https://github.com/<owner>/bantime"
-PKG=bantime
-sudo apt install -y fail2ban nftables python3-venv
+PKG="git+<repository URL>"    # bantime is not on PyPI yet
+sudo apt install -y fail2ban nftables python3-venv git
 sudo python3 -m venv /opt/bantime
 sudo /opt/bantime/bin/pip install "$PKG"
 sudo ln -s /opt/bantime/bin/bantime /usr/local/bin/bantime
+sudo git -C /etc/fail2ban init      # optional: lets `bantime ship` commit (skip with etckeeper)
+chmod 600 ~/fleet.salt
 sudo bantime init \
     --flagsmith-url https://flags.example.com \
     --env-key <server_side_key from bantime-keys.json> \
-    --salt "$(cat fleet.salt)" \
+    --salt-file ~/fleet.salt \
     --trusted <your home or office IP>/32
+rm ~/fleet.salt
 sudo bantime doctor
 ```
+
+`--salt-file` reads the salt from the file and installs it as `/etc/bantime/salt` (mode 0600),
+so it never appears on a command line or in the process list. `init` refuses a salt file that
+every user can read; run `chmod 600` on it first.
 
 `init` adds the address you are connected from to the trusted list, so you cannot ban
 yourself. It prints that address; check that it is right. `doctor` must end with
@@ -115,17 +121,24 @@ Only attackers first exposed at least 24 hours before you read the result can co
 |---|---|
 | Stop the experiment everywhere | `bantime killswitch on` (or turn on `bantime_kill_switch` in Flagsmith). Within 15 seconds every host moves tarpitted addresses to a plain 10-minute ban, caps longer bans at 10 minutes, and enrols nobody. |
 | Locked out of one host | Provider console, then `sudo bantime firewall remove` (removes every Bantime rule) or `sudo bantime release <your IP>`. Bans also expire on their own. |
-| Flagsmith down | Nothing to do: hosts fall back to fail2ban's stock 10-minute ban and enrol nobody until it is back. |
+| Flagsmith down | Nothing to do on the hosts. A host that has already loaded the environment document keeps deciding and enrolling from that copy. Only a host that never loaded one applies fail2ban's stock 10-minute ban and enrols nobody until Flagsmith is back. Exposures and events sent while Flagsmith is down can be lost, so a host can apply a treatment that Flagsmith never records. |
 | Remove Bantime | `sudo systemctl disable --now bantime-watch bantime-tarpit bantime-firewall`, delete `/etc/fail2ban/jail.d/bantime.local` and `action.d/bantime.conf`, restart fail2ban. |
 
 ## Ending the run and shipping the winner
 
 1. In Flagsmith, open the main experiment, read the result and choose **Complete**, rolling
    out the arm you pick (or control if it is inconclusive). For a staged rollout, first add a
-   segment override for `production-servers` with the winning value.
+   segment override for `production-servers` with the winning value. That segment matches
+   every host on the default host group (`production`), so the override stages anything only
+   if some hosts were installed with another `--host-group`.
 2. On each host: `sudo bantime ship`. It reads what the flag now serves, writes the change into
-   `/etc/fail2ban/jail.d/bantime.local` and `/etc/bantime/bantime.toml`, shows the diff, and
-   commits it if `/etc/fail2ban` is a git repository (`etckeeper` makes it one).
+   `/etc/fail2ban/jail.d/bantime.local` and the host's config file (`--config` or
+   `$BANTIME_CONFIG` if set, otherwise `/etc/bantime/bantime.toml`), shows the diff, and reloads
+   the sshd jail. If the jail file is inside a git repository (`/etc/fail2ban/.git`, or
+   etckeeper's `/etc/.git`), it commits the files it wrote there. The config file goes into
+   that commit only when it is in the same repository, as `/etc/bantime/bantime.toml` is
+   under etckeeper. Other uncommitted changes in the repository are left alone. `--no-commit`
+   and `--no-reload` skip those steps.
 3. `bantime report --refresh --update-readme README.md` regenerates the README numbers.
 
 ## Privacy and retention

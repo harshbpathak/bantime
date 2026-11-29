@@ -69,7 +69,7 @@ def test_trusted_segment_hashes_cover_the_range():
     assert len(hashes) == 3 and all(h.startswith("net24:") for h in hashes)
     rules = provision.trusted_rules(hashes)
     conds = rules[0]["rules"][0]["conditions"]
-    assert conds[1]["operator"] == "IN" and len(conds[1]["value"].split(",")) == 3
+    assert conds[0]["operator"] == "IN" and len(conds[0]["value"].split(",")) == 3
     with pytest.raises(ValueError):
         provision.trusted_net_hashes(SALT, ["10.0.0.0/8"])
 
