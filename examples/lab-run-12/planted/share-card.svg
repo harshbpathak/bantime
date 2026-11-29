@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="t d">
+<title id="t">Which ban makes SSH bots go away? (PLANTED)</title>
+<desc id="d">Bantime results as Flagsmith reports them. Data source: PLANTED positive control, lab simulation.</desc>
+<rect width="1200" height="630" fill="#ffffff"/>
+<rect x="0" y="0" width="1200" height="12" fill="#cf222e"/>
+<text x="60" y="110" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="76" font-weight="800" fill="#cf222e">PLANTED</text>
+<text x="60" y="170" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="40" font-weight="600" fill="#1f2328">Which ban makes SSH bots go away?</text>
+<text x="60" y="210" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="20" fill="#59636e">Main experiment (unit: one IP): bantime_returned, results as of 2026-11-29T13:20:46.100872Z</text>
+<text x="60" y="250" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="20" font-weight="700" fill="#1f2328">Arm</text>
+<text x="270" y="250" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="20" font-weight="700" fill="#1f2328">Policy</text>
+<text x="600" y="250" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="20" font-weight="700" fill="#1f2328">Identities</text>
+<text x="730" y="250" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="20" font-weight="700" fill="#1f2328">Returned</text>
+<text x="860" y="250" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="20" font-weight="700" fill="#1f2328">Lift</text>
+<text x="995" y="250" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="20" font-weight="700" fill="#1f2328">Chance to win</text>
+<rect x="60" y="264" width="1080" height="2" fill="#d1d9e0"/>
+<text x="60" y="312" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="24" fill="#1f2328">ban_10m (control)</text>
+<text x="270" y="312" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#1f2328">{&quot;mode&quot;: &quot;ban&quot;, &quot;seconds&quot;: 600}</text>
+<text x="600" y="312" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="24" fill="#1f2328">113</text>
+<text x="730" y="312" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="24" fill="#1f2328">113/113</text>
+<text x="860" y="312" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="24" fill="#1f2328">baseline</text>
+<text x="995" y="312" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="24" fill="#1f2328">baseline</text>
+<text x="60" y="374" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="24" fill="#1f2328">ban_24h</text>
+<text x="270" y="374" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#1f2328">{&quot;mode&quot;: &quot;ban&quot;, &quot;seconds&quot;: 86400}</text>
+<text x="600" y="374" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="24" fill="#1f2328">119</text>
+<text x="730" y="374" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="24" fill="#1f2328">32/119</text>
+<text x="860" y="374" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="24" fill="#1f2328">-73.1%</text>
+<text x="995" y="374" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="24" fill="#1f2328">100.0%</text>
+<text x="60" y="436" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="24" fill="#1f2328">tarpit</text>
+<text x="270" y="436" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#1f2328">{&quot;mode&quot;: &quot;tarpit&quot;, &quot;seconds&quot;: 86400}</text>
+<text x="600" y="436" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="24" fill="#1f2328">88</text>
+<text x="730" y="436" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="24" fill="#1f2328">21/88</text>
+<text x="860" y="436" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="24" fill="#1f2328">-76.1%</text>
+<text x="995" y="436" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="24" fill="#1f2328">100.0%</text>
+<text x="60" y="590" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="20" fill="#59636e">Every number is copied from the Flagsmith experiment results. Data source: PLANTED positive control, lab simulation.</text>
+</svg>
