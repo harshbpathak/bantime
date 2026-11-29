@@ -27,8 +27,13 @@ def test_export_writes_the_site(site):
         "index.html",
         "static/board.css",
         "static/board.js",
+        "static/board3d.css",
+        "static/board3d.js",
         "static/comparator.css",
         "static/comparator.js",
+        "static/three.LICENSE.txt",
+        "static/three.core.min.js",
+        "static/three.module.min.js",
     ]
     exported = json.loads((site / "api/board.json").read_text(encoding="utf-8"))
     source = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
@@ -51,6 +56,13 @@ def test_export_uses_relative_urls_only(site):
         assert "http://" not in text.replace("http://www.w3.org/2000/svg", "")
         assert "https://" not in text
     assert 'src="static/board.js"' in html and 'href="static/board.css"' in html
+    assert '<script type="module" src="static/board3d.js"></script>' in html
+    # the 3D layer and the vendored three.js load from static/ next to each other: no CDN
+    b3d = (site / "static/board3d.js").read_text(encoding="utf-8")
+    assert re.findall(r"""import\(\s*["']([^"']+)["']\s*\)""", b3d) == ["./three.module.min.js"]
+    assert "https://" not in b3d and "http://" not in b3d.replace("http://www.w3.org/2000/svg", "")
+    mod = (site / "static/three.module.min.js").read_text(encoding="utf-8")
+    assert set(re.findall(r"""from\s*["']([^"']+)["']""", mod)) == {"./three.core.min.js"}
     assert '<meta name="bantime-data" content="api/board.json">' in html
     assert f'<meta http-equiv="Content-Security-Policy" content="{board.CSP}">' in html
 

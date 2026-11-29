@@ -20,6 +20,7 @@
   const f = (v) => Math.round(v * 10) / 10;
 
   let lanes = [], dots = [], L = null, layer = null, sig = null, raf = 0, last = 0, sim = 0, seed = 7, boxW = 0;
+  let held = false;  // true while board3d.js shows the three.js model in place of this drawing
 
   // ---------------------------------------------------------------- DOM
   function el(tag, attrs, parent) {
@@ -264,7 +265,7 @@
     draw();
   }
   function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; last = 0; }
-  function start() { if (!raf && live() && !reduce.matches && !document.hidden) raf = requestAnimationFrame(frame); }
+  function start() { if (!raf && !held && live() && !reduce.matches && !document.hidden) raf = requestAnimationFrame(frame); }
   function restart() {
     stop();
     if (reduce.matches || !live()) { staticFrame(); return; }
@@ -318,6 +319,13 @@
   }
 
   document.addEventListener("bantime:data", onData);
+  // board3d.js hides this drawing while its model is up ({on: true}) and hands it back on any
+  // failure or when the reader picks the flat drawing ({on: false}).
+  document.addEventListener("bantime:3d", (e) => {
+    held = !!(e && e.detail && e.detail.on);
+    if (held) stop();
+    else if (box && lanes.length) { build(box); restart(); }
+  });
   if (window.bantimeData) onData(null);
   document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); else start(); });
   if (reduce.addEventListener) reduce.addEventListener("change", () => { if (lanes.length) { build(box); restart(); } });
