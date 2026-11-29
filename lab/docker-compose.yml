@@ -80,7 +80,7 @@ services:
       BT_ENVIRONMENT: "${BT_ENVIRONMENT:-Lab}"
       BT_TIME_SCALE: "${BT_TIME_SCALE:-360}"
     extra_hosts: ["host.docker.internal:host-gateway"]
-    ports: ["127.0.0.1:8150:8150"]
+    ports: ["127.0.0.1:${BT_BOARD_PORT:-8150}:8150"]   # BT_BOARD_PORT: host port, if 8150 is taken
     mem_limit: 128m
     networks: { labnet: { ipv4_address: 172.29.0.5 } }
 

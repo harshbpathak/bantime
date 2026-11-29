@@ -107,3 +107,11 @@ def test_stubborn_address_always_returns(bots):
     obs = [(0.0, bots.DROPPED, 0.0), (g, bots.DROPPED, 0.0), (g, bots.STUCK, 10.0)]
     assert bots.reactive_verdict(obs, stubborn=True) == bots.RETURN
     assert 0.0 < bots.STUBBORN_SHARE < 1.0
+
+
+def test_lab_board_host_port_can_move_off_8150():
+    """The lab board's host port comes from BT_BOARD_PORT (default 8150), so a board already
+    running on 8150 (e.g. `bantime board --snapshot`) does not stop `lab/run.py up`."""
+    compose = (Path(__file__).resolve().parents[1] / "lab" / "docker-compose.yml").read_text(encoding="utf-8")
+    assert '"127.0.0.1:${BT_BOARD_PORT:-8150}:8150"' in compose
+    assert '"127.0.0.1:8150:8150"' not in compose

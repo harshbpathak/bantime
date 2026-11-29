@@ -168,7 +168,7 @@ The single steps are `up`, `attack [--wave N]` and `report [--no-refresh] [--upd
 Options: `--flagsmith URL`, `--admin-key`, `--time-scale` (`BT_TIME_SCALE`, 360),
 `--attack-seconds` (`BT_ATTACK_SECONDS`, 480), `--waves 2`, `--variant`, `--no-refresh`,
 `--update-readme`, `--planted-seconds` (`BT_PLANTED_SECONDS`, 600). `BT_BOT_CONCURRENCY` sets
-scanner concurrency (12). Each run writes `lab/hosts.env` (Flagsmith URL, server-side key, lab
+scanner concurrency (12); `BT_BOARD_PORT` moves the lab board off host port 8150. Each run writes `lab/hosts.env` (Flagsmith URL, server-side key, lab
 salt; keep it private) and `lab/.env` (time scale, attack seconds, project, environment). The
 organisation key is not written to either file: it reaches child processes and the board
 container only through `BANTIME_ADMIN_KEY` (`--admin-key` works too, but shows in process
@@ -190,7 +190,7 @@ treatment arm still gets some returns. The run uses its own Flagsmith environmen
 on the main lab environment. Its result goes in [Positive control (PLANTED)](#positive-control-planted)
 at the top of this README.
 
-The board is at <http://localhost:8150> while the lab is up. The lab integration tests run with
+The board is at <http://localhost:8150> (or `BT_BOARD_PORT`) while the lab is up. The lab integration tests run with
 the lab up: `BANTIME_LAB=1 uv run pytest -m lab` (they also need `BANTIME_ADMIN_KEY` for the
 kill-switch test).
 

@@ -185,7 +185,7 @@ def start_servers(servers: list[str], board: bool) -> None:
     for s in servers:
         ui.ok(f"{s} ready")
     if board:
-        ui.ok("board on http://localhost:8150 (lab simulation)")
+        ui.ok(f"board on http://localhost:{os.environ.get('BT_BOARD_PORT', '8150')} (lab simulation)")
 
 
 def attack(a, bots: list[str] = BOTS, profile: str = "attack") -> None:
