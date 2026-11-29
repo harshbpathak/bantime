@@ -6,25 +6,64 @@ out in Flagsmith into fail2ban's config as a reviewable diff.
 
 **Demo video:** _link to be added_
 
-**Live board:** [harshbpathak.github.io/bantime](https://harshbpathak.github.io/bantime/) (lab run 11 snapshot, labelled LAB SIMULATION)
+**Live board:** [harshbpathak.github.io/bantime](https://harshbpathak.github.io/bantime/) (lab run 12 snapshot, labelled LAB SIMULATION)
 
-## Positive control (PLANTED)
+All results below come from a Docker lab with scripted bots and compressed time. This entry ran
+no public hosts, so there are no real-attacker numbers yet.
 
-Bots built to react to their treatment, on a separate Flagsmith environment, to check that the
-pipeline detects an effect that is known to be there.
+## The instrument works: planted positive control
+
+Before this run, a prediction and a fixed decision rule were committed and tagged:
+[`prereg/planted.md`](prereg/planted.md), tag `prereg-planted` (commit `69741f2`; the tag
+message holds the file's SHA-256, `433fa856…3697`). Then reactive bots, built to give up after a
+long ban or a tarpit hang and to keep returning after a 10-minute ban (20 % of them stubborn),
+attacked two hosts on their own Flagsmith environment. Flagsmith's results:
 
 <!-- bantime:planted:start -->
-_Planted positive control: results pending. Run with `lab/run.py planted`; the table is copied from `.run/lab/planted/report/report.md`, labelled PLANTED._
+**PLANTED, LAB SIMULATION.** `returned` (Occurrence, primary; lower is better), Flagsmith
+experiment "bantime main planted run 1", results as of 2026-11-29 13:20 UTC.
+
+| Arm | Identities | Returned | Lift vs control | 95 % interval | Chance to win |
+|---|---:|---:|---:|---|---:|
+| ban_10m (control) | 113 | 113 (100 %) | baseline | baseline | baseline |
+| ban_24h | 119 | 32 (26.9 %) | −0.731 | −0.811 to −0.651 | 1.0 |
+| tarpit | 88 | 21 (23.9 %) | −0.761 | −0.851 to −0.672 | 1.0 |
+
+**Verdict under the pre-registered rule: detected.** For both treatment arms, Flagsmith's 95 %
+interval lies entirely on the side of fewer returns, and both arms land near the predicted 20 %
+stubborn floor. Lifts and intervals are rounded to three places here; Flagsmith's unrounded values
+are in [`examples/lab-run-12/planted/`](examples/lab-run-12/planted/).
 <!-- bantime:planted:end -->
+
+## The main lab run: no difference, as expected
+
+The main experiment's bots are scripted and do not react to how they are treated, so a correct
+instrument should find no difference in `returned`. Flagsmith found none. LAB SIMULATION, lab
+run 12 (Flagsmith: "bantime main lab run 2"):
+
+| Experiment | Arm | Returned / identities | Lift | 95 % interval | Chance to win |
+|---|---|---:|---:|---|---:|
+| main | ban_10m (control) | 65 / 100 | baseline | baseline | baseline |
+| | ban_24h | 58 / 93 | −0.041 | −0.247 to +0.165 | 0.65 |
+| | tarpit | 63 / 96 | +0.010 | −0.197 to +0.217 | 0.46 |
+| A/A | ban_10m (A, control) | 91 / 100 | baseline | baseline | baseline |
+| | ban_10m (B) | 90 / 106 | −0.067 | −0.162 to +0.028 | 0.92 |
+| /24 | 3 arms | 13 / 13, 14 / 14, 14 / 14 | Flagsmith returned null. | | |
+
+The A/A interval includes zero, as it should for two identical arms. The knock and guess counts
+fall sharply under `ban_24h` and `tarpit`, but a blocked or held address cannot knock or guess,
+so those secondaries favour the treatments by construction and are not the result. Event counts
+reconcile exactly: Flagsmith's sums equal what the hosts delivered. Full tables are under
+[Results](#results).
 
 ## Run it
 
-No Docker and no Flagsmith key needed: the results board on the recorded lab run 11 figures
-(labelled LAB SIMULATION throughout; built by `examples/lab-run-11/make_snapshot.py`).
+No Docker and no Flagsmith key needed: the results board on the recorded lab run 12 figures
+(labelled LAB SIMULATION throughout; files in `examples/lab-run-12/`).
 
 ```sh
 uv sync
-uv run bantime board --snapshot examples/lab-run-11/board.json --bind 127.0.0.1
+uv run bantime board --snapshot examples/lab-run-12/board.json --bind 127.0.0.1
 # open http://127.0.0.1:8150/  (add ?film for the large-type recording view)
 ```
 
@@ -39,9 +78,9 @@ key in `BANTIME_ADMIN_KEY`): `uv run python lab/run.py demo`, see
 | A hypothesis | Pre-registered in the Flagsmith experiment before Start: a 24-hour ban or an endless tarpit lowers the share of attackers that come back more than 24 hours later, compared with the stock 10-minute ban ([Pre-registered](#pre-registered)) |
 | Versions behind a flag | One multivariate flag, `bantime_ssh_offender_policy`, with three JSON policies: `ban_10m` (control), `ban_24h`, `tarpit` |
 | A metric from real events | `returned` (Occurrence, primary), from the NFLOG knock every new SSH attempt produces before any ban acts; `knock` and `guess` (Count) as secondaries |
-| Results you can explain | Lift, interval and chance to win computed by Flagsmith and copied as is; an A/A experiment and a one-unit-per-/24 copy as checks on the instrument; a planted positive control; when Flagsmith says "collecting data", the report and board say so too |
+| Results you can explain | Lift, interval and chance to win computed by Flagsmith and copied as is; an A/A experiment and a one-unit-per-/24 copy as checks on the instrument; a planted positive control with a prediction tagged in git before the run; where Flagsmith computes nothing, the report and board say so |
 
-![The Bantime results board on the lab run 11 snapshot: 352 attackers enrolled across three arms, Flagsmith still collecting data, every block labelled LAB SIMULATION](docs/img/board-light.png)
+![The Bantime results board on the lab run 12 snapshot, every block labelled LAB SIMULATION](docs/img/board-light.png)
 
 ## The question
 
@@ -80,7 +119,7 @@ anyone presses Start:
   because one botnet can rotate through many addresses in one /24.
 - Positive control: `lab/run.py planted` runs bots that were built to react to their
   treatment, on a separate Flagsmith environment, to check that the pipeline detects an effect
-  that is known to be there. Result: see [Positive control (PLANTED)](#positive-control-planted) above.
+  that is known to be there. Result: see [the planted positive control](#the-instrument-works-planted-positive-control) above.
 
 ## How it works
 
@@ -187,7 +226,7 @@ treatment arm still gets some returns. The run uses its own Flagsmith environmen
 (`BT_PLANTED_ENVIRONMENT`, default `Planted`) with only the main experiment, runs for
 `--planted-seconds`, starts no board, labels every output PLANTED, writes to
 `.run/lab/planted/`, and never updates this README. Run `up` afterwards to put the servers back
-on the main lab environment. Its result goes in [Positive control (PLANTED)](#positive-control-planted)
+on the main lab environment. Its result goes in [the planted positive control](#the-instrument-works-planted-positive-control)
 at the top of this README.
 
 The board is at <http://localhost:8150> (or `BT_BOARD_PORT`) while the lab is up. The lab integration tests run with
@@ -339,7 +378,7 @@ Flagsmith by `bantime report --refresh --update-readme README.md`._
 
 ### Lab simulation
 
-![Share card generated by bantime report from the lab run 11 figures: per-arm identities and returns, Flagsmith still collecting data](docs/img/share-card.png)
+![Share card generated by bantime report from the lab run 12 figures: per-arm identities and returns, labelled LAB SIMULATION](docs/img/share-card.png)
 
 Scripted bots in Docker on one machine, with time compressed so one real hour is 10 seconds.
 These numbers show that the pipeline ran end to end against Flagsmith once. They say nothing
@@ -414,7 +453,7 @@ fixed ban time with no answer; there is no other assignment or statistics code i
   writes it from a `board.json` with no Flagsmith key, so a public page never holds a key.
 - A self-hosted Flagsmith with Experimentation and its own Postgres as the events store.
 - A separate Flagsmith environment (`Planted`) for the positive control, so its experiment and
-  identities never mix with the main lab run (result: see [Positive control (PLANTED)](#positive-control-planted)).
+  identities never mix with the main lab run (result: see [the planted positive control](#the-instrument-works-planted-positive-control)).
 - Every Flagsmith object above is created by API in `bantime setup`.
 - A drafted upstream finding for the Flagsmith team, from building this:
   [docs/flagsmith-findings.md](docs/flagsmith-findings.md) (the Python SDK's event retries can
@@ -629,7 +668,8 @@ docs/DEPLOY.md      running it on real servers
 docs/board-payload.md  the /api/board and board.json contract
 docs/cli.md, docs/configuration.md, docs/known-gaps.md  reference pages
 docs/flagsmith-findings.md  drafted upstream finding for Flagsmith
-examples/lab-run-11/  board snapshot of lab run 11
+examples/lab-run-11/  board snapshot of lab run 11 (older event sender; Count metrics inflated)
+examples/lab-run-12/  lab run 12: board snapshot, Flagsmith report, PLANTED report
 scripts/            host install script
 tests/              unit tests and the lab integration tests
 ```
