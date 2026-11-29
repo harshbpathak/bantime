@@ -106,6 +106,31 @@ def test_per_arm_no_within_dropped_uncertain_is_explained_but_stays_no():
     assert t["within_tolerance"] is False and t["explanation"] is None
 
 
+def test_rolled_out_arm_is_named_not_flagsmiths_decision_word():
+    """Lab run 12 printed "rolled out: variant": Flagsmith gives rollout_variant as an option id."""
+    f = json.loads((FIX / "flagsmith_main.json").read_text())
+    done = {**f["experiment"], "status": "completed", "rollout_decision": "variant", "rollout_variant": 1}
+    exp = results.shape_experiment("main", done, f["results"], f["exposures"], {1: "ban_24h", 2: "tarpit"})
+    assert exp["rollout_arm"] == "ban_24h"
+    assert "status **completed**, rolled out: ban_24h." in "\n".join(report.experiment_markdown(exp))
+    back = {**done, "rollout_decision": "control", "rollout_variant": None}
+    assert results.shape_experiment("main", back, f["results"], f["exposures"])["rollout_arm"] == "control"
+    assert results.rollout_arm(back) == "control"
+    assert "rolled out: ban_10m (control)." in "\n".join(
+        report.experiment_markdown(results.shape_experiment("main", back, f["results"], f["exposures"])))
+    unknown = results.shape_experiment("main", done, f["results"], f["exposures"])   # no option keys
+    assert unknown["rollout_arm"] is None
+    assert "rolled out: variant." in "\n".join(report.experiment_markdown(unknown))
+
+
+def test_admin_mv_option_keys_maps_ids_to_keys():
+    from bantime.admin import Admin
+
+    a = Admin("http://flagsmith.invalid", "k")
+    a.get_all = lambda path, **_: [{"id": 1, "key": "ban_24h"}, {"id": 2, "key": "tarpit"}, {"id": 3}]
+    assert a.mv_option_keys(1, 9) == {1: "ban_24h", 2: "tarpit"}
+
+
 def test_tolerance_rule():
     assert results._within(2, 10, True) is True
     assert results._within(3, 10, True) is False

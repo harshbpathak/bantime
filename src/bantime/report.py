@@ -46,11 +46,19 @@ def arm_label(key: str, v: str) -> str:
     return ARM_LABELS.get(key, {}).get(v, v)
 
 
+def _rolled_out(exp: dict) -> str:
+    """The rolled-out arm by name (ban_24h); Flagsmith's decision word only if the arm is unknown."""
+    arm = exp.get("rollout_arm")
+    if arm is None:
+        return str(exp["rollout_decision"])
+    return arm_label(exp["key"], arm)
+
+
 def experiment_markdown(exp: dict) -> list[str]:
     key = exp["key"]
     lines = [f"#### {exp['title']}", ""]
     lines.append(f"Flag `{exp['flag']}`, experiment \"{exp['name']}\" (id {exp['experiment_id']}), "
-                 f"status **{exp['status']}**" + (f", rolled out: {exp['rollout_decision']}" if exp.get("rollout_decision") else "") + ".")
+                 f"status **{exp['status']}**" + (f", rolled out: {_rolled_out(exp)}" if exp.get("rollout_decision") else "") + ".")
     if exp["excluded_identities"]:
         lines.append(f"Quarantined identities (saw more than one arm): {exp['excluded_identities']}.")
     lines.append("")

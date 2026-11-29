@@ -39,7 +39,19 @@ def _metric_meta(exp: dict) -> dict[int, dict]:
     return {m["metric"]: m for m in exp.get("metrics", [])}
 
 
-def shape_experiment(key: str, exp: dict, results: dict | None, exposures: dict | None) -> dict:
+def rollout_arm(exp: dict, option_keys: dict[int, str] | None = None) -> str | None:
+    """The arm a completed experiment rolled out: "control", the variant's key when its option id
+    is in option_keys, else None."""
+    decision = exp.get("rollout_decision")
+    if decision == "control":
+        return "control"
+    if decision == "variant" and exp.get("rollout_variant") is not None:
+        return (option_keys or {}).get(exp["rollout_variant"])
+    return None
+
+
+def shape_experiment(key: str, exp: dict, results: dict | None, exposures: dict | None,
+                     option_keys: dict[int, str] | None = None) -> dict:
     meta = _metric_meta(exp)
     labels = ARM_LABELS.get(key, {})
     out: dict[str, Any] = {
@@ -53,6 +65,7 @@ def shape_experiment(key: str, exp: dict, results: dict | None, exposures: dict 
         "ended_at": exp.get("ended_at"),
         "rollout_decision": exp.get("rollout_decision"),
         "rollout_variant": exp.get("rollout_variant"),
+        "rollout_arm": rollout_arm(exp, option_keys),
         "arm_labels": labels,
         "results_as_of": results.get("as_of") if results else None,
         "results_is_final": results.get("is_final") if results else None,
@@ -140,7 +153,8 @@ def fetch(admin: Admin, env_key: str, project_id: int, *, refresh: bool = False,
                     say(f"{key}: {what} as_of did not move within {wait:.0f}s; numbers may be stale")
         results = admin.computed(env_key, exp["id"], "results") if exp["status"] != "created" else None
         exposures = admin.computed(env_key, exp["id"], "exposures") if exp["status"] != "created" else None
-        out["experiments"][key] = shape_experiment(key, exp, results, exposures)
+        keys = admin.mv_option_keys(project_id, feat["id"]) if exp.get("rollout_variant") is not None else None
+        out["experiments"][key] = shape_experiment(key, exp, results, exposures, keys)
     return out
 
 

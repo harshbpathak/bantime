@@ -145,6 +145,11 @@ class Admin:
         opts = {o["key"]: o["id"] for o in self.get_all(base) if o.get("key")}
         return feat, opts
 
+    def mv_option_keys(self, project_id: int, feature_id: int) -> dict[int, str]:
+        """Multivariate option id -> its key (e.g. 1 -> "ban_24h"), for reading rollout_variant."""
+        base = f"/projects/{project_id}/features/{feature_id}/mv-options/"
+        return {o["id"]: o["key"] for o in self.get_all(base) if o.get("key")}
+
     def ensure_bool_flag(self, project_id: int, name: str, description: str = "") -> dict:
         feat = self.find_feature(project_id, name)
         if feat is None:
