@@ -24,7 +24,7 @@ Rules the page can rely on:
 | Key | Type | Meaning |
 |---|---|---|
 | `version` | string | Bantime version that built the payload. |
-| `data_source` | string | The operator's label, e.g. `"live"`, `"live traffic"`, `"lab simulation, lab run 11"`. |
+| `data_source` | string | The operator's label, e.g. `"live"`, `"live traffic"`, `"lab simulation, lab run 12"`. |
 | `note` | string | One sentence the operator wants shown beside the label (may be `""`). |
 | `generated_epoch` | int | Unix seconds when the payload was built. |
 | `thresholds` | object | `{"min_identities_per_arm": 50, "min_conversions": 5, "win_probability": 0.95}`: Flagsmith's display floors, for explaining "collecting data". |
