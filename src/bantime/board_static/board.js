@@ -784,6 +784,7 @@
     app.appendChild(frag);
     app.setAttribute("aria-busy", "false");
     requestAnimationFrame(() => resizers.forEach((f) => f()));
+    window.bantimeData = d; document.dispatchEvent(new CustomEvent("bantime:data", { detail: d }));
   }
   function renderFatal(title, text) {
     app.textContent = "";
