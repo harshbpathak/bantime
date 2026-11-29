@@ -22,7 +22,14 @@ def site(tmp_path):
 
 def test_export_writes_the_site(site):
     files = sorted(p.relative_to(site).as_posix() for p in site.rglob("*") if p.is_file())
-    assert files == ["api/board.json", "index.html", "static/board.css", "static/board.js"]
+    assert files == [
+        "api/board.json",
+        "index.html",
+        "static/board.css",
+        "static/board.js",
+        "static/comparator.css",
+        "static/comparator.js",
+    ]
     exported = json.loads((site / "api/board.json").read_text(encoding="utf-8"))
     source = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
     assert exported["experiments"] == source["experiments"]
