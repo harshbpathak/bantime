@@ -53,7 +53,7 @@ sequenceDiagram
     CLI-->>Owner: ids and keys in keys.json, the host init line
     Owner->>CLI: bantime setup --start
     CLI->>FS: POST experiments start
-    Owner->>Host: pip install (PKG), copy fleet.salt to /etc/bantime/salt, then sudo bantime init --flagsmith-url URL --env-key SERVER_KEY
+    Owner->>Host: pip install (PKG), copy fleet.salt (chmod 600), then sudo bantime init --flagsmith-url URL --env-key SERVER_KEY --salt-file fleet.salt
     Host->>Host: write bantime.toml (0600), salt (0600), bantime.nft
     Host->>Host: write action.d/bantime.conf, jail.d/bantime.local, fail2ban.d/bantime.local
     Host->>Host: write 3 systemd units, trust the current SSH client
@@ -73,11 +73,12 @@ Failure paths:
 
 - `setup` with `--trusted` but no `--salt-file` stops with an error.
 - `init` on a non-POSIX system without `--root` stops. With `--root` it only renders files and loads nothing.
-- `init` keeps an existing salt file rather than overwriting it.
+- `init` keeps an existing salt file unless a different salt is given (`--salt` or `--salt-file`); then it replaces it and warns that this host's identities change.
+- `init --salt-file` refuses a file readable or writable by every user, warns on a group-accessible one, and cannot be combined with `--salt`.
 - Admin API GETs are retried 3 times; writes are not. A failed write leaves the setup half done; re-run it.
 - `doctor` prints a fix for each failure. If Flagsmith is unreachable it says that every offender will get the stock ban until it is fixed.
 - If the owner forgets `--start`, hosts get the control value with no experiment, so nobody is enrolled.
-- Open problem: `DEPLOY.md` passes the salt with `--salt "$(cat fleet.salt)"`, which shows in process listings.
+- `--salt VALUE` still works but shows in process listings; `--salt-file` (what `DEPLOY.md` now uses) does not.
 
 ## 2. An attacker's first offence
 
@@ -137,7 +138,7 @@ Failure paths:
 
 ## 3. A later return
 
-Run status: never run end to end on the current code. Host-side counting ran in the lab: lab run 12's last good probe showed edge-1 sending knock, guess and returned events. But that run's report step failed, and the only report that reached Flagsmith (lab run 11) ran on code from before the current at-most-once sender (inference in the fact sheet). The NFLOG socket itself has no unit test; the A/A watcher log shows it reading NFLOG group 7.
+Run status: never run end to end on the current code. Host-side counting ran in the lab: lab run 12's last good probe showed edge-1 sending knock, guess and returned events. But that run's report step failed, and the only report that reached Flagsmith (lab run 11) ran on code from before the current at-most-once sender (inference in the fact sheet). The NFLOG thread and parser are unit-tested (it survives ENOBUFS, reports `FAILED` on other read errors, and a truncated message no longer raises); the socket's open and bind are only faked. The A/A watcher log shows it reading NFLOG group 7.
 
 Files: `src/bantime/nft.py` (`bt_knock`), `src/bantime/nflog.py`, `src/bantime/logparse.py`, `src/bantime/watcher.py` (`Processor`, `Agent`), `src/bantime/outcomes.py`, `src/bantime/state.py`, `src/bantime/events.py`.
 
@@ -363,7 +364,9 @@ Failure paths:
 
 ## 9. Results refresh and the board
 
-Run status: never run end to end. The board has no tests. The lab board container started (captured in `up.log`); no saved output shows it serving data. No public deployment exists. The page is plain tables, not the design in `_shared/design/bantime.md`.
+Run status: never run end to end. The server, snapshot mode and payload scrubbing are unit-tested (`tests/test_report_board.py`). The lab board container started (captured in `up.log`); no saved output shows it serving data. No public deployment exists.
+
+Two modes: live (built from Flagsmith with the organisation key) and snapshot (`bantime board --snapshot PATH` serves a `board.json` written by `bantime report`, needs no key, and re-reads the file when it changes). In both, any string in the payload that looks like an IPv4 or IPv6 address or a key is replaced by `[redacted]` before it is served. The payload contract is `docs/board-payload.md`.
 
 Files: `src/bantime/board.py`, `src/bantime/results.py` (`fetch`, `aa_status`), `src/bantime/admin.py` (`refresh`, `computed`, `wait_computed`), `src/bantime/board_data.py`, `src/bantime/board_static/`, `deploy/board/Dockerfile`, `deploy/flagsmith/docker-compose.yml`.
 
@@ -402,11 +405,12 @@ Failure paths:
 - A host status endpoint unreachable: that host is shown as unreachable and left out of the tarpit totals.
 - `refresh_every` at its default of 0: the board never asks Flagsmith to recompute, so numbers only move when something else refreshes them.
 - A refresh can return 400 or 429 (tolerated). If `as_of` does not move in time, the numbers may be stale.
-- Exposure: the board binds `0.0.0.0:8150` by default and holds an admin-level key.
+- Exposure: the board binds `0.0.0.0:8150` by default and, in live mode, holds an admin-level key.
+- Snapshot file missing at start: `board` exits with a hint to run `bantime report`; unreadable later: the last good data with an error message.
 
 ## 10. `bantime report`
 
-Run status: never run end to end on the current code. One successful captured run (lab run 11) refreshed all three experiments, saw `as_of` move, and updated the README's `results-lab` block, but it ran on older event code. Lab run 12's report step failed with `ConnectionRefusedError` on `localhost:8000`. Shaping and README replacement are tested (`test_shape_and_report_copy_flagsmith_numbers`, `test_readme_block_replacement`).
+Run status: never run end to end on the current code. One successful captured run (lab run 11) refreshed all three experiments, saw `as_of` move, and updated the README's `results-lab` block, but it ran on older event code. Lab run 12's report step failed with `ConnectionRefusedError` on `localhost:8000`. Shaping and README replacement are tested (`test_shape_and_report_copy_flagsmith_numbers`, `test_readme_block_replacement`), and so are reconciliation and the written outputs (`tests/test_report_board.py`).
 
 Files: `src/bantime/cli.py` (`cmd_report`), `src/bantime/results.py`, `src/bantime/report.py`, `src/bantime/admin.py`.
 
@@ -436,13 +440,14 @@ Steps:
 2. With `--refresh` it records `as_of`, asks Flagsmith to recompute exposures and results, and waits until `as_of` moves.
 3. It reshapes Flagsmith's payload per experiment and per metric. It computes nothing beyond sum/n per arm.
 4. It adds host stats from `--hosts` URLs or `--hosts-file`.
-5. It writes `report.md` and `report.json` to `--out` (default `.run/report`), prints the markdown, and with `--update-readme` replaces the README block. The block is `results-lab` if the label contains "lab", otherwise `results-live`, unless `--block` says otherwise.
+5. It reconciles each experiment: per metric and arm, Flagsmith's event sum beside what the hosts say they sent (per-arm host counts, plus one all-arms row from the hosts' delivery counters), flagged when abs(diff) > max(2, 1 % of the host count). With a host unreachable the row is marked unknown.
+6. It writes `report.md`, `report.json`, `board.json` (the board payload in snapshot mode, scrubbed) and `share-card.svg` (1200x630) to `--out` (default `.run/report`), prints the markdown (or with `--table` only the blog-ready results table), and with `--update-readme` replaces the README block. The block is `results-lab` if the label contains "lab", otherwise `results-live`, unless `--block` says otherwise.
 
 Failure paths:
 
 - Flagsmith unreachable: the command fails (what happened in lab run 12).
 - `as_of` did not move within the wait: it says the numbers may be stale and carries on.
-- A host stats URL unreachable: a warning, the host is left out (run 11's report is missing edge-1).
+- A host stats URL unreachable: a warning; the host is kept as unreachable (no URL) so reconciliation marks its rows unknown instead of passing them (run 11's report, on older code, is missing edge-1).
 - No markers in the README: a warning, nothing replaced.
 - Experiments still in `created` have no results, so they show without numbers.
 - Known problem: the README's lab block today is run 11's output (on the old event sender), with the inflated Count metrics left out by hand; a re-run of `report --update-readme` on run 11 would put them back. Regenerate it from a new run before quoting anything.
@@ -464,11 +469,11 @@ sequenceDiagram
     FS->>FS: environment default serves that option to everyone, rollout override deleted
     S->>FS: get_identity_flags(bantime/ship-probe, bt_host_group, transient)
     FS-->>S: served value, not in an experiment
-    S->>S: plan jail.d/bantime.local and bantime.toml
+    S->>S: plan jail.d/bantime.local and the config in use (from the file on disk)
     S-->>Person: unified diff
     S->>Files: write both files
-    opt /etc/fail2ban/.git exists
-        S->>Files: git add -A, git commit
+    opt jail dir is inside a git repo (/etc/fail2ban/.git or /etc/.git)
+        S->>Files: git add and commit only the files ship wrote
     end
     S->>F2B: fail2ban-client reload sshd
 ```
@@ -476,33 +481,34 @@ sequenceDiagram
 Steps:
 
 1. A person ends the experiment in Flagsmith with `complete` and a rollout decision. In the API that is `{"rollout_decision": "variant", "rollout_variant": <option id>}` (the option id, not its key), or `control`, or `disable`. Flagsmith sets the environment default so everyone is served that option, and deletes the rollout override (field guide, the Complete section).
-2. Optionally, a staged rollout uses a segment override on `production-servers` instead. This has never been exercised.
+2. Optionally, a staged rollout uses a segment override on `production-servers` instead. This has never been exercised, and the segment matches every host left on the default group `production`, so it stages anything only if some hosts get another `--host-group`.
 3. On each host, `bantime ship` evaluates the flag with a transient probe identity carrying the host's `bt_host_group`. It reads what that identity is served, which is the reliable way: after `complete`, the default's `value` field still holds the control value.
 4. It refuses if the probe is still in a running experiment or the flag is disabled.
-5. It writes `/etc/fail2ban/jail.d/bantime.local` (with a "shipped" comment and the new `bantime`) and `/etc/bantime/bantime.toml`. A ban winner also becomes `policy.default_seconds`, the fallback ban. With `--fixed` the config switches to `mode = "fixed"` and the host stops asking Flagsmith.
-6. It prints the diff, commits in `/etc/fail2ban` if that directory has its own `.git`, and reloads the sshd jail.
+5. It writes `/etc/fail2ban/jail.d/bantime.local` (with a "shipped" comment and the new `bantime`) and the config file the host loaded (`--config` / `$BANTIME_CONFIG`, else `/etc/bantime/bantime.toml`), starting from the file on disk so `BANTIME_ENV_KEY` and `BANTIME_FLAGSMITH_URL` overrides are never written into it. A ban winner also becomes `policy.default_seconds`, the fallback ban. With `--fixed` the config switches to `mode = "fixed"` and the host stops asking Flagsmith.
+6. It prints the diff, finds the git repository from the jail directory (`/etc/fail2ban/.git`, or etckeeper's `/etc/.git`), stages and commits only `jail.d/bantime.local` plus the config when it is in the same repository, and reloads the sshd jail.
 7. `--policy JSON` skips step 3 and ships the given value.
 
 Failure paths:
 
 - Flag missing, disabled, or still in a running experiment: `ship` exits with a message.
 - No change since the last ship: "already shipped: no change".
-- No `/etc/fail2ban/.git`: written, not committed. With etckeeper the repository is `/etc/.git`, so nothing is committed, although `DEPLOY.md` says otherwise.
-- Known bugs: the config is written to `/etc/bantime/bantime.toml` even when the host loaded another path through `BANTIME_CONFIG`. `git add -A` commits any unrelated pending changes in `/etc/fail2ban`. The `bantime.toml` change is never committed.
+- Jail file not in any git repository: written, not committed.
+- With `/etc/fail2ban/.git` the config in `/etc/bantime` is outside the repository and is not committed; with etckeeper both files go into one commit. Other pending changes are never staged.
+- Commit fails: the files are written and `ship` prints the git error.
 - `fail2ban-client` missing: no reload, no error.
 - Inference: in local mode, hosts already serve the rolled-out value from the next document refresh, before `ship` runs. `ship` makes it permanent in fail2ban's own config.
 - The lab version (`lab/run.py ship --variant ban_24h`) completes the main experiment with that variant, runs `bantime ship` on edge-1 and prints `git log` in `edge-1:/etc/fail2ban`.
 
 ## 12. The lab run end to end
 
-Run status: never run end to end on the current code. Lab run 11 completed with a report, on older event code. Lab run 12 (the latest `demo --update-readme`) ran both attack waves, then failed at the report step with connection refused on `localhost:8000`, so it produced no report and did not touch the README. Earlier captured runs include an `attack` that died on a 20-second `docker compose exec` timeout and an A/A watcher crash on "database is locked". `failsafe`, `killswitch`, `ship` and `pytest -m lab` have no captured output.
+Run status: never run end to end on the current code. Lab run 11 completed with a report, on older event code. Lab run 12 (the latest `demo --update-readme`) ran both attack waves, then failed at the report step with connection refused on `localhost:8000`, so it produced no report and did not touch the README. Earlier captured runs include an `attack` that died on a 20-second `docker compose exec` timeout and an A/A watcher crash on "database is locked". `failsafe`, `killswitch`, `ship` and `pytest -m lab` have no captured output. `planted` has never been run.
 
 Files: `lab/run.py`, `lab/docker-compose.yml`, `lab/server/Dockerfile`, `lab/server/entrypoint.sh`, `lab/attacker/bots.py`, `tests/test_lab_integration.py`, plus every host module.
 
 ```mermaid
 flowchart TD
     P["prepare: complete running lab experiments (rolled back to control), kill switch off"] --> SU["run_setup with --start: fresh 'lab run N' experiments, one trusted /24"]
-    SU --> ENV["write lab/hosts.env (URL, server key, salt, time scale) and lab/.env (admin key)"]
+    SU --> ENV["write lab/hosts.env (URL, server key, salt, time scale) and lab/.env (time scale, attack seconds, project, environment; no key)"]
     ENV --> BLD["docker build server and attacker images"]
     BLD --> UP["compose up edge-1, edge-2, edge-aa, edge-net, board"]
     UP --> HC{"all healthy before the timeout? hook socket, fail2ban ping, document loaded"}
@@ -525,7 +531,8 @@ Steps:
 4. `attack` starts the bot containers for `--attack-seconds` (480 by default). Time is compressed by `time_scale` 360: one real hour is 10 seconds and the 24-hour window is 240 seconds. While it runs it prints edge-1's enrolment and events at intervals.
 5. `demo` runs two waves by default, then `report`.
 6. `report` collects host stats, runs `bantime report` with a long wait, updates the README's `results-lab` block and saves Flagsmith's raw results.
-7. Other commands: `failsafe` (flow 5 and the tarpit cap probe), `killswitch on|off|status`, `ship --variant ban_24h`, `status`, `down`. `BANTIME_LAB=1 uv run pytest -m lab` runs the six integration tests against the running lab.
+7. Other commands: `failsafe` (flow 5 and the tarpit cap probe), `killswitch on|off|status`, `ship --variant ban_24h`, `status`, `down`, and `planted` (step 8).
+8. `planted` is the positive control. It stops the other bots, runs `prepare` on its own Flagsmith environment (`BT_PLANTED_ENVIRONMENT`, default `Planted`) with only the main experiment, starts `edge-1` and `edge-2` without the board, runs only the `reactive` bots for `--planted-seconds` (`BT_PLANTED_SECONDS`, default 600), and reports with the label PLANTED into `.run/lab/planted/`, never into the README. Each reactive address decides whether to return only from what it sees on the wire: DROPPED (connect timed out), STUCK (connected, no SSH handshake) or OPEN (sshd answered or the port refused). It leaves after an unbroken DROPPED run spanning 2 lab hours or 0.5 lab hours STUCK; 20 % of addresses always return. Run `up` afterwards to return to the main lab environment. It has not been run. `BANTIME_LAB=1 uv run pytest -m lab` runs the six integration tests against the running lab.
 
 Failure paths:
 
@@ -534,5 +541,6 @@ Failure paths:
 - A heavily loaded machine can starve sshd so bots never reach 5 failures (status notes). Lower `BT_BOT_CONCURRENCY`.
 - The stats probe can read empty (`enrolled 0 {}`, seen twice in `wave1.log`) or time out.
 - Report step fails if Flagsmith is down at the end (lab run 12).
-- Security: `lab/run.py` passes the admin key on the command line to `bantime report` and `bantime killswitch`. A traceback in `.run/lab/demo.log` holds the full key in plain text. Rotate it and do not share `.run/`.
-- Everything the lab produces is LAB SIMULATION. Bots do not react to their arm, so lab results show the pipeline works and nothing about real attackers.
+- A host failing the stats probe (now retried with a longer timeout) no longer aborts the report: the report goes on and its note names the hosts whose counts are missing.
+- Security: `lab/run.py` now passes the admin key to child processes and the board container only through `BANTIME_ADMIN_KEY`, never on a command line or in `lab/.env`. A traceback in `.run/lab/demo.log` from an earlier run holds the full key in plain text. Rotate it and do not share `.run/`.
+- Everything the lab produces is LAB SIMULATION (planted runs: PLANTED). The main cohorts do not react to their arm, so lab results show the pipeline works and nothing about real attackers; only the reactive cohort reacts, by construction.

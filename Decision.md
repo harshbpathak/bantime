@@ -45,7 +45,7 @@ All paths are relative to `bantime/`. The unit test suite is `uv run pytest`: 93
 | | |
 |---|---|
 | Decision | The unit of the experiment is the source IP. It goes to Flagsmith as `ip:<32 hex>`, the HMAC-SHA256 of the address under a fleet-wide salt, truncated to 128 bits. Raw addresses never leave the host. |
-| Status | as built (hashing); the purge of local state has no test |
+| Status | as built (hashing); the purge of local state is tested (`tests/test_state.py`) |
 | Code | `src/bantime/identity.py`, `src/bantime/hook.py` (`make_identity`), `src/bantime/install.py` (salt file), `src/bantime/config.py` (`privacy` section) |
 
 **Context.** The spec makes the IP the unit: it is assigned once, when it first trips the sshd jail, and keeps that policy on every host. The red team pointed out that IP addresses are personal data under GDPR. Flagsmith accepts any plain string as an identifier (spec, confirmed in source by the red team), so the identity does not have to be the raw address.
@@ -58,7 +58,7 @@ All paths are relative to `bantime/`. The unit test suite is `uv run pytest`: 93
 **Why this one.** The salt makes enumeration useless without the salt file. Every host shares the salt, so the same attacker gets the same identity, and so the same arm, on every host. The docstring calls 128 bits "plenty to avoid collisions".
 
 **Consequences and trade-offs.**
-- The salt is the secret that protects the privacy claim. Anyone with the salt and the hashes can recover `ip:` identities by enumeration. It is written with mode 0600. `docs/DEPLOY.md` passes it as `--salt "$(cat fleet.salt)"`, which puts it in process arguments. Fixing that is still open.
+- The salt is the secret that protects the privacy claim. Anyone with the salt and the hashes can recover `ip:` identities by enumeration. It is written with mode 0600. `bantime init --salt-file PATH` reads it from a file (refused if readable or writable by every user, exclusive with `--salt`), so it never appears in process arguments; `docs/DEPLOY.md` uses that. `--salt VALUE` still exists and does show in the process list.
 - IPv4-mapped IPv6 addresses are normalised first, so `::ffff:1.2.3.4` and `1.2.3.4` are one identity (tested).
 - The same module makes `net24:<hash>` from the /24 (IPv4) or /64 (IPv6). That hash is used for decision 5 and for the trusted segment (decision 10).
 - Raw IPs still sit on the host: in fail2ban's database (purged by `dbpurgeage = 259200`), in the nft sets and in sshd and fail2ban logs under normal rotation. Local state is purged after `privacy.retention` (3 days), but `State.purge` has no test.
@@ -172,14 +172,14 @@ All paths are relative to `bantime/`. The unit test suite is `uv run pytest`: 93
 - The in-process path must call `close()` before exit, or the buffered exposure event is lost (field guide, "Check on day one" answers). `handle_ban` does this.
 - With no salt file, the hook skips Flagsmith and applies the stock ban with nft.
 - `--jail` is accepted and ignored.
-- The rendered jail has `maxretry = 5`, `findtime = 10m`, `action = bantime`, not configurable. `findtime` is not scaled by `time_scale` (lab-only effect).
+- The rendered jail has `maxretry = 5`, `findtime = 10m`, `action = bantime`, not configurable. In the lab (`time_scale` other than 1) `findtime` is scaled with a 30-second floor (`LAB_FINDTIME_FLOOR` in `install.py`), because the bots' password bursts are not time-scaled; `time_scale = 1` still renders `findtime = 10m`.
 
 ## 7. Local evaluation in the ban path, remote kept as an option
 
 | | |
 |---|---|
 | Decision | Hosts use the Python SDK in local evaluation mode with a server-side key (`ser.`). The SDK fetches the environment document, refreshes it every 10 seconds (`environment_refresh`), and evaluates flags in-process. `get_experiment_flag` still records the exposure through the SDK's event processor. Remote mode stays available with `flagsmith.local_evaluation = false`. |
-| Status | as built in code; decision logic tested with fakes; `SdkGateway` itself has no unit test; captured lab runs used local mode |
+| Status | as built in code; decision logic tested with fakes; `SdkGateway` is unit-tested against a fake SDK (`tests/test_gateway.py`); captured lab runs used local mode |
 | Code | `src/bantime/gateway.py` (`SdkGateway`), `src/bantime/config.py` (`flagsmith` section) |
 
 **Context.** The spec asked for remote evaluation. Its "check on day one" list asked whether the action could call the SDK without slowing the ban path.
@@ -254,7 +254,7 @@ All paths are relative to `bantime/`. The unit test suite is `uv run pytest`: 93
 **Consequences and trade-offs.**
 - The segment covers IPv4 only. `trusted_net_hashes` skips IPv6 ("enforced on the host") and refuses ranges wider than /16. Hashes are packed 20 per condition.
 - `setup --trusted` needs the fleet salt file to hash the ranges.
-- The rule also matches a trait `bt_trusted == "true"`, but no code ever sets that trait.
+- The rule is only the `bt_net_plain` IN conditions. An earlier `bt_trusted == "true"` condition, a trait no code set, was removed.
 - Trusted sources are not logged by the knock rule, so they never produce events.
 - The task brief for this handover listed "trusted networks as the single audience segment". That is the field guide's suggestion, not what was built.
 
@@ -354,7 +354,7 @@ All paths are relative to `bantime/`. The unit test suite is `uv run pytest`: 93
 | | |
 |---|---|
 | Decision | Each host keeps a SQLite database (WAL) at `/var/lib/bantime/state.db` with `exposures`, `decisions` and `meta` tables. It stores hashed identities, variant, policy JSON, first exposure, counts and `returned_at`. One shared connection sits behind a lock and retries on "locked" or "busy". Rows whose `last_applied` is older than `privacy.retention` (3 days) are purged every 600 seconds. |
-| Status | as built for exposure, counts, per-arm and /24 grouping (tested); `State.purge` has no test |
+| Status | as built for exposure, counts, per-arm and /24 grouping (tested); `State.purge` is tested (`tests/test_state.py`) |
 | Code | `src/bantime/state.py`, `src/bantime/watcher.py` (`_housekeeping_loop`) |
 
 **Context.** The hook (another process, or a socket thread in the watcher) writes exposures; the watcher threads read them to decide whether an attempt counts and to mark `returned` once.
@@ -390,7 +390,7 @@ All paths are relative to `bantime/`. The unit test suite is `uv run pytest`: 93
 | | |
 |---|---|
 | Decision | `bantime setup` creates or finds everything through the admin REST API: project, environment, server key `bantime-hosts`, warehouse, 4 flags, 3 metrics, 2 segments, the trusted override and 3 experiments. It is idempotent. Experiments start only with `--start`. Owner commands (`setup`, `report`, `aa`, `killswitch`, `board`) use an organisation API key; hosts only ever get the server-side environment key. |
-| Status | partial: no unit tests for `admin.py` or `run_setup`; runs captured in `setup.json`, `up.log` and `demo.log` |
+| Status | partial: the Admin API client is unit-tested (`tests/test_admin.py`, including pagination); `run_setup` has no unit test; runs captured in `setup.json`, `up.log` and `demo.log` |
 | Code | `src/bantime/provision.py`, `src/bantime/admin.py`, `src/bantime/cli.py` (`cmd_setup`, `_admin_from`) |
 
 **Context.** The demo needs fresh experiments for each lab run, and a real deployment needs the same objects without clicking through the dashboard. The field guide showed the whole experiment can be made by REST, but every variation must be listed in `multivariate_feature_state_values` and experiment start is a separate call.
@@ -407,8 +407,8 @@ All paths are relative to `bantime/`. The unit test suite is `uv run pytest`: 93
 
 | | |
 |---|---|
-| Decision | `bantime board` is a stdlib HTTP server (`/`, `/static/*`, `/api/board`, `/healthz`). Every statistic comes from Flagsmith's experiment `results` and `exposures` endpoints. Host status endpoints add host-side numbers (tarpit sockets, local counts), labelled as host-side. It caches for 30 seconds, can ask Flagsmith to refresh (at most every 300 seconds, off by default), holds the Flagsmith key server-side and sends strict CSP headers. |
-| Status | partial: code only, no tests; the lab board container started (captured in `up.log`); no public deployment; the designed board ("The Comparator", three.js) is not built, the current page is plain tables |
+| Decision | `bantime board` is a stdlib HTTP server (`/`, `/static/*`, `/api/board`, `/healthz`). Every statistic comes from Flagsmith's experiment `results` and `exposures` endpoints. Host status endpoints add host-side numbers (tarpit sockets, local counts), labelled as host-side. It caches for 30 seconds, can ask Flagsmith to refresh (at most every 300 seconds, off by default), holds the Flagsmith key server-side and sends strict CSP headers. `--snapshot PATH` serves a `board.json` written by `bantime report` instead, with no Flagsmith key, re-reading it when it changes. Both modes scrub the payload: any string that looks like an address or a key becomes `[redacted]`. The payload contract is `docs/board-payload.md`. |
+| Status | partial: the server, snapshot mode and payload scrubbing are unit-tested (`tests/test_report_board.py`); the lab board container started (captured in `up.log`); no public deployment |
 | Code | `src/bantime/board.py`, `src/bantime/board_data.py`, `src/bantime/results.py`, `src/bantime/board_static/` |
 
 **Context.** The spec: the board "reads Flagsmith's results endpoint and nothing else for its statistics" and shows lift, interval and win probability exactly as Flagsmith reports them.
@@ -440,8 +440,8 @@ All paths are relative to `bantime/`. The unit test suite is `uv run pytest`: 93
 
 | | |
 |---|---|
-| Decision | A person ends the experiment in Flagsmith with `complete` and a rollout decision. `bantime ship` then evaluates the flag for this host through a transient probe identity (`bantime/ship-probe`, remote, with this host's `bt_host_group`), and writes `/etc/fail2ban/jail.d/bantime.local` and `/etc/bantime/bantime.toml`. It prints a unified diff, commits in `/etc/fail2ban` if `/etc/fail2ban/.git` exists, and runs `fail2ban-client reload sshd`. A ban winner also becomes the fallback ban. `--fixed` makes the host stop asking Flagsmith. `--policy JSON` ships a given value without asking Flagsmith. |
-| Status | partial: diff and write tested and run (`ship --policy '{"mode":"ban","seconds":86400}' --root`: diff `bantime 600 -> 86400`, second run "already shipped: no change"); reading from Flagsmith and the git commit are code only; `lab/run.py ship` has no captured output |
+| Decision | A person ends the experiment in Flagsmith with `complete` and a rollout decision. `bantime ship` then evaluates the flag for this host through a transient probe identity (`bantime/ship-probe`, remote, with this host's `bt_host_group`), and writes `/etc/fail2ban/jail.d/bantime.local` and the config file the host loaded (`--config` / `$BANTIME_CONFIG`, else `/etc/bantime/bantime.toml`). It prints a unified diff, finds the git repository from the jail directory (`/etc/fail2ban/.git` or etckeeper's `/etc/.git`), commits only the jail file plus the config when it is in the same repository, and runs `fail2ban-client reload sshd`. A ban winner also becomes the fallback ban. `--fixed` makes the host stop asking Flagsmith. `--policy JSON` ships a given value without asking Flagsmith. |
+| Status | partial: diff and write tested and run (`ship --policy '{"mode":"ban","seconds":86400}' --root`: diff `bantime 600 -> 86400`, second run "already shipped: no change"); commit scope, config path and etckeeper repository unit-tested (`tests/test_ship.py`); reading from Flagsmith is code only; `lab/run.py ship` has no captured output |
 | Code | `src/bantime/ship.py`, `src/bantime/install.py` (`jail_local`), `src/bantime/cli.py` (`cmd_ship`), `lab/run.py` (`ship`) |
 
 **Context.** The spec: "a person rolls it out on the same flag; Bantime mirrors the flag value into `jail.local` as a committed diff." The field guide found `complete` with `rollout_decision: variant` already sets the environment default so every identity is served that option, and warns that the default's `value` field still holds the control value, so you must read what an identity is served.
@@ -452,9 +452,9 @@ All paths are relative to `bantime/`. The unit test suite is `uv run pytest`: 93
 
 **Consequences and trade-offs.**
 - It writes `jail.d/bantime.local`, not `jail.local`.
-- It writes the config to `/etc/bantime/bantime.toml` under the root, not to the path the host actually loaded, so a host using `BANTIME_CONFIG` gets a second file.
-- It runs `git add -A` in `/etc/fail2ban`, which commits any unrelated pending changes too.
-- `DEPLOY.md` says etckeeper makes `/etc/fail2ban` a git repository. etckeeper puts the repository in `/etc/.git`, so nothing is committed there. The `bantime.toml` change is never committed.
+- It writes the config the host actually loaded, starting from the file on disk, so `BANTIME_ENV_KEY` and `BANTIME_FLAGSMITH_URL` overrides are never written into it.
+- It stages and commits only the files it wrote (`git add -- <files>`, `commit --only`), so unrelated pending changes stay out of the commit.
+- With `/etc/fail2ban/.git` the config in `/etc/bantime` is outside the repository and is not committed; with etckeeper's `/etc/.git` both files are committed together.
 - Inference: in local mode, hosts pick up the rolled-out value from the next document refresh (10 seconds) even before `ship` runs. `ship` makes the result permanent and survives Flagsmith going away.
 - The lab entrypoint puts `/etc/fail2ban` under git so `ship` has something to commit into.
 
@@ -463,7 +463,7 @@ All paths are relative to `bantime/`. The unit test suite is `uv run pytest`: 93
 | | |
 |---|---|
 | Decision | `lab/run.py` drives four Debian bookworm containers with real sshd, fail2ban, nftables and rsyslog, each installed with `bantime init`: `edge-1` (main, group production), `edge-2` (main, group staging), `edge-aa` (A/A, namespace `aa`) and `edge-net` (net24). Scripted asyncssh bots attack from IP aliases on `172.29.0.0/16`. `policy.time_scale` divides every duration on the host only (default 360: one real hour is 10 seconds, the 24-hour window is 240 seconds). Flag values always carry real seconds. |
-| Status | partial: lab runs captured (enrolment in `wave1.log` and `demo.log`, one report for run 11); `failsafe`, `killswitch`, `ship` and the lab pytest marker have no captured output; lab run 12 failed at the report step |
+| Status | partial: lab runs captured (enrolment in `wave1.log` and `demo.log`, one report for run 11); `failsafe`, `killswitch`, `ship` and the lab pytest marker have no captured output; lab run 12 failed at the report step; the planted positive control (`lab/run.py planted`) is built but has not been run |
 | Code | `lab/run.py`, `lab/docker-compose.yml`, `lab/server/`, `lab/attacker/bots.py`, `src/bantime/config.py` (`scaled`, `return_window_host`), `tests/test_lab_integration.py` |
 
 **Context.** There is no real fleet yet, and real time would need days for one 24-hour window.
@@ -473,11 +473,12 @@ All paths are relative to `bantime/`. The unit test suite is `uv run pytest`: 93
 **Why this one.** It shows the whole pipeline in minutes on one machine. Keeping the scaling on the host means the Flagsmith flags and metrics are exactly the ones a real fleet would use.
 
 **Consequences and trade-offs.**
-- Bot populations: scanners from 150 /24s with 1 address each, one burst then gone; returners from 30 /24s with 3 addresses, returning every 8 lab hours; workers from 15 /24s with 3 addresses, one guess about every 90 lab minutes; and an admin from trusted 172.29.0.50 who mistypes. That is 285 attacker addresses per wave. Each wave shifts addresses by `wave*50` within the same /24s. Bots do not react to their arm, so the lab says nothing about which arm works.
-- `findtime = 10m` is not scaled.
+- Bot populations: scanners from 150 /24s with 1 address each, one burst then gone; returners from 30 /24s with 3 addresses, returning every 8 lab hours; workers from 15 /24s with 3 addresses, one guess about every 90 lab minutes; and an admin from trusted 172.29.0.50 who mistypes. That is 285 attacker addresses per wave. Each wave shifts addresses by `wave*50` within the same /24s. These bots do not react to their arm, so the main lab run says nothing about which arm works.
+- Planted positive control: a separate `reactive` cohort (320 addresses, 40 /24s x 8, against `edge-1` and `edge-2`) decides whether to return only from what it observes on the wire (DROPPED, STUCK or OPEN), never from the flag; 20 % of addresses are stubborn and always return. `lab/run.py planted` runs it alone on its own Flagsmith environment (`BT_PLANTED_ENVIRONMENT`, default `Planted`) for `--planted-seconds` (default 600), labels every output PLANTED, writes to `.run/lab/planted/` and never updates the README. The point is to check that the pipeline detects an effect known to be there. It has not been run.
+- `findtime` is scaled by `time_scale` with a 30-second floor.
 - The shared machine was heavily loaded, and a full run could starve sshd so bots never hit 5 failures (status notes). `BT_BOT_CONCURRENCY` tunes scanner load.
 - The board container assumes Flagsmith at `host.docker.internal:8000`.
-- `lab/hosts.env` and `lab/.env` hold the server key, fleet salt and org key. They are git-ignored; keep them private.
+- `lab/hosts.env` holds the server key and fleet salt; `lab/.env` holds only time scale, attack seconds, project and environment. The org key reaches child processes and the board container only through `BANTIME_ADMIN_KEY`. Both files are git-ignored; keep them private.
 
 ## 23. Packaging: a pip package plus `bantime init`
 
@@ -497,4 +498,4 @@ All paths are relative to `bantime/`. The unit test suite is `uv run pytest`: 93
 - Not published. The team rule forbids publishing from the build machine. The field guide says the PyPI name was free when checked; the status notes say it was not checked. `DEPLOY.md` uses a `PKG=` variable (for example `git+<repo URL>`).
 - Auto-trusting `$SSH_CLIENT` stops the person running `init` from locking themselves out; `--no-trust-ssh-client` turns it off.
 - `bantime doctor` checks the whole path, from config and salt to Flagsmith reachability and the kill switch. The status notes say it passed on all four lab hosts, with no saved output.
-- `init` keeps an existing salt file (tested by `test_init_keeps_existing_salt`).
+- `init` keeps an existing salt file (tested by `test_init_keeps_existing_salt`) unless a different salt is given, which replaces it with a warning (`test_init_warns_when_replacing_a_different_salt`).
