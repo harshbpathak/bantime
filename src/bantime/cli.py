@@ -412,7 +412,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("init", help="install Bantime on this host")
     s.add_argument("--flagsmith-url", required=True, help="e.g. https://flags.example.com")
-    s.add_argument("--env-key", required=True, help="server-side environment key (ser.…)")
+    s.add_argument("--env-key", required=True, help="server-side environment key (starts with "ser.")")
     s.add_argument("--flag", default="bantime_ssh_offender_policy")
     s.add_argument("--unit", choices=["ip", "net24"], default="ip")
     s.add_argument("--namespace", default="", help="identity prefix, e.g. 'aa' on the A/A host")
