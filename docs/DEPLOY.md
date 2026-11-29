@@ -69,14 +69,37 @@ Put the same organisation key into `BANTIME_BOARD_KEY` in `deploy/flagsmith/.env
 ## 3. Each host
 
 Copy the salt to the host first (`scp fleet.salt <host>:`), then through SSH (keep the
-provider console open in another tab):
+provider console open in another tab), install Bantime with one command:
 
 ```sh
-PKG="git+<repository URL>"    # bantime is not on PyPI yet
+curl -fsSL https://raw.githubusercontent.com/harshbpathak/bantime/main/scripts/install.sh | sudo sh
+```
+
+The installer checks for root, Debian/Ubuntu and Python 3.11+ (on Ubuntu 22.04 it adds the
+`python3.11` package), apt-installs `fail2ban`, `nftables`, `python3-venv` and `git` if they are
+missing, creates the virtualenv `/opt/bantime` with Bantime from GitHub, links
+`/usr/local/bin/bantime` and creates `/etc/bantime` (mode 700). It takes no keys or salts and
+stops before `init`, printing the commands below. Running it again upgrades Bantime in place.
+Read it first if you prefer (`curl -fsSLO .../install.sh && less install.sh && sudo sh install.sh`).
+`sh install.sh --help` lists the options: `--no-apt` skips apt-get, `BANTIME_REF=<tag or commit>`
+pins the version, `BANTIME_PKG=<requirement>` installs something else (a wheel, a fork), and
+`--uninstall` (with `--purge` to also delete `/etc/bantime` and `/var/lib/bantime`) removes it
+again. With a pipe, pass options after `-s --`, e.g. `| sudo sh -s -- --no-apt`.
+
+Or do the same steps by hand:
+
+```sh
+PKG="git+https://github.com/harshbpathak/bantime@main"    # bantime is not on PyPI yet
 sudo apt install -y fail2ban nftables python3-venv git
 sudo python3 -m venv /opt/bantime
 sudo /opt/bantime/bin/pip install "$PKG"
 sudo ln -s /opt/bantime/bin/bantime /usr/local/bin/bantime
+sudo install -d -m 700 /etc/bantime
+```
+
+Then, either way:
+
+```sh
 sudo git -C /etc/fail2ban init      # optional: lets `bantime ship` commit (skip with etckeeper)
 chmod 600 ~/fleet.salt
 sudo bantime init \
@@ -122,7 +145,7 @@ Only attackers first exposed at least 24 hours before you read the result can co
 | Stop the experiment everywhere | `bantime killswitch on` (or turn on `bantime_kill_switch` in Flagsmith). Within 15 seconds every host moves tarpitted addresses to a plain 10-minute ban, caps longer bans at 10 minutes, and enrols nobody. |
 | Locked out of one host | Provider console, then `sudo bantime firewall remove` (removes every Bantime rule) or `sudo bantime release <your IP>`. Bans also expire on their own. |
 | Flagsmith down | Nothing to do on the hosts. A host that has already loaded the environment document keeps deciding and enrolling from that copy. Only a host that never loaded one applies fail2ban's stock 10-minute ban and enrols nobody until Flagsmith is back. Exposures and events sent while Flagsmith is down can be lost, so a host can apply a treatment that Flagsmith never records. |
-| Remove Bantime | `sudo systemctl disable --now bantime-watch bantime-tarpit bantime-firewall`, delete `/etc/fail2ban/jail.d/bantime.local` and `action.d/bantime.conf`, restart fail2ban. |
+| Remove Bantime | `curl -fsSL https://raw.githubusercontent.com/harshbpathak/bantime/main/scripts/install.sh \| sudo sh -s -- --uninstall` (add `--purge` to also delete `/etc/bantime` and `/var/lib/bantime`). By hand: `sudo systemctl disable --now bantime-watch bantime-tarpit bantime-firewall`, delete `/etc/fail2ban/jail.d/bantime.local` and `action.d/bantime.conf`, restart fail2ban. |
 
 ## Ending the run and shipping the winner
 
