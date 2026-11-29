@@ -1,0 +1,318 @@
+{
+ "version": "0.1.0",
+ "data_source": "live",
+ "note": "FIXTURE: synthetic numbers for layout checks only.",
+ "generated_epoch": 946684800,
+ "thresholds": {
+  "min_identities_per_arm": 50,
+  "min_conversions": 5,
+  "win_probability": 0.95
+ },
+ "experiments": {
+  "main": {
+   "key": "main",
+   "title": "Main experiment (unit: one IP)",
+   "flag": "bantime_ssh_offender_policy",
+   "experiment_id": 101,
+   "name": "bantime main FIXTURE",
+   "status": "created",
+   "started_at": "2000-01-01T00:00:00+00:00",
+   "ended_at": null,
+   "rollout_decision": null,
+   "rollout_variant": null,
+   "arm_labels": {
+    "control": "ban_10m (control)",
+    "ban_24h": "ban_24h",
+    "tarpit": "tarpit"
+   },
+   "results_as_of": null,
+   "results_is_final": false,
+   "results_last_error_at": null,
+   "exposures_as_of": null,
+   "excluded_identities": 1,
+   "exposures_timeseries": [],
+   "identities": {},
+   "srm_p_value": null,
+   "metrics": []
+  }
+ },
+ "aa": {
+  "state": "collecting",
+  "text": "FIXTURE A/A text.",
+  "values": []
+ },
+ "hosts": [
+  {
+   "source": "host",
+   "version": "0.1.0",
+   "host_group": "production",
+   "flag": "bantime_ssh_offender_policy",
+   "unit": "ip",
+   "namespace": "",
+   "mode": "local",
+   "time_scale": 1.0,
+   "host_seconds_per_hour": 3600.0,
+   "return_window_host_seconds": 86400.0,
+   "tarpit": {
+    "source": "host",
+    "open_sockets": 11,
+    "peak_open_sockets": 22,
+    "accepted": 333,
+    "rejected_full": 0,
+    "rejected_per_source": 0,
+    "closed": 322,
+    "held_seconds_total": 4444.4,
+    "longest_open_seconds": 555.5,
+    "bytes_sent": 66666,
+    "max_clients": 1024,
+    "max_per_source": 16,
+    "uptime_seconds": 7777.7
+   },
+   "uptime_seconds": 7777.7,
+   "knock_source": "nflog",
+   "flagsmith_document_loaded": true,
+   "event_delivery": {
+    "queued": 999,
+    "delivered": 999,
+    "dropped_uncertain": 0,
+    "dropped_rejected": 0,
+    "dropped_overflow": 0,
+    "retried_batches": 1,
+    "by_event": {}
+   },
+   "killswitch": {
+    "on": false,
+    "checked_at_age": 1.1,
+    "error": null
+   },
+   "counters": {
+    "knocks_seen": 1111,
+    "knocks_unexposed": 111,
+    "knocks_trusted": 0,
+    "guesses_seen": 2222,
+    "events_sent": {
+     "knock": 999
+    },
+    "suppressed_killswitch": 0,
+    "replayed": 1,
+    "send_errors": 0,
+    "pending_identities": 1
+   },
+   "per_arm_local": {},
+   "decisions": {
+    "flagsmith": 111
+   },
+   "arrivals_per_hour": [
+    11,
+    11,
+    11
+   ],
+   "independence": {
+    "identities": 111,
+    "networks": 99,
+    "largest_network": 3,
+    "identities_sharing_a_network": 12,
+    "share_sharing": 0.1111,
+    "histogram": {
+     "1": 88,
+     "2": 6
+    }
+   },
+   "nft": {
+    "ban4": 11,
+    "ban6": 0,
+    "tarpit4": 11,
+    "tarpit6": 0
+   },
+   "reachable": true,
+   "name": "host 1"
+  },
+  {
+   "source": "host",
+   "version": "0.1.0",
+   "host_group": "production",
+   "flag": "bantime_ssh_offender_policy_aa",
+   "unit": "ip",
+   "namespace": "",
+   "mode": "local",
+   "time_scale": 1.0,
+   "host_seconds_per_hour": 3600.0,
+   "return_window_host_seconds": 86400.0,
+   "tarpit": {
+    "source": "host",
+    "open_sockets": 11,
+    "peak_open_sockets": 22,
+    "accepted": 333,
+    "rejected_full": 0,
+    "rejected_per_source": 0,
+    "closed": 322,
+    "held_seconds_total": 4444.4,
+    "longest_open_seconds": 555.5,
+    "bytes_sent": 66666,
+    "max_clients": 1024,
+    "max_per_source": 16,
+    "uptime_seconds": 7777.7
+   },
+   "uptime_seconds": 7777.7,
+   "knock_source": "nflog",
+   "flagsmith_document_loaded": true,
+   "event_delivery": {
+    "queued": 999,
+    "delivered": 999,
+    "dropped_uncertain": 0,
+    "dropped_rejected": 0,
+    "dropped_overflow": 0,
+    "retried_batches": 1,
+    "by_event": {}
+   },
+   "killswitch": {
+    "on": false,
+    "checked_at_age": 1.1,
+    "error": null
+   },
+   "counters": {
+    "knocks_seen": 1111,
+    "knocks_unexposed": 111,
+    "knocks_trusted": 0,
+    "guesses_seen": 2222,
+    "events_sent": {
+     "knock": 999
+    },
+    "suppressed_killswitch": 0,
+    "replayed": 1,
+    "send_errors": 0,
+    "pending_identities": 1
+   },
+   "per_arm_local": {},
+   "decisions": {
+    "flagsmith": 105
+   },
+   "arrivals_per_hour": [
+    11,
+    11,
+    11
+   ],
+   "independence": {
+    "identities": 105,
+    "networks": 55,
+    "largest_network": 3,
+    "identities_sharing_a_network": 12,
+    "share_sharing": 0.1111,
+    "histogram": {
+     "1": 88,
+     "2": 6
+    }
+   },
+   "nft": {
+    "ban4": 11,
+    "ban6": 0,
+    "tarpit4": 11,
+    "tarpit6": 0
+   },
+   "reachable": true,
+   "name": "host 2"
+  },
+  {
+   "source": "host",
+   "version": "0.1.0",
+   "host_group": "production",
+   "flag": "bantime_ssh_offender_policy_net24",
+   "unit": "net24",
+   "namespace": "",
+   "mode": "local",
+   "time_scale": 1.0,
+   "host_seconds_per_hour": 3600.0,
+   "return_window_host_seconds": 86400.0,
+   "tarpit": {
+    "source": "host",
+    "open_sockets": 11,
+    "peak_open_sockets": 22,
+    "accepted": 333,
+    "rejected_full": 0,
+    "rejected_per_source": 0,
+    "closed": 322,
+    "held_seconds_total": 4444.4,
+    "longest_open_seconds": 555.5,
+    "bytes_sent": 66666,
+    "max_clients": 1024,
+    "max_per_source": 16,
+    "uptime_seconds": 7777.7
+   },
+   "uptime_seconds": 7777.7,
+   "knock_source": "nflog",
+   "flagsmith_document_loaded": true,
+   "event_delivery": {
+    "queued": 999,
+    "delivered": 999,
+    "dropped_uncertain": 0,
+    "dropped_rejected": 0,
+    "dropped_overflow": 0,
+    "retried_batches": 1,
+    "by_event": {}
+   },
+   "killswitch": {
+    "on": false,
+    "checked_at_age": 1.1,
+    "error": null
+   },
+   "counters": {
+    "knocks_seen": 1111,
+    "knocks_unexposed": 111,
+    "knocks_trusted": 0,
+    "guesses_seen": 2222,
+    "events_sent": {
+     "knock": 999
+    },
+    "suppressed_killswitch": 0,
+    "replayed": 1,
+    "send_errors": 0,
+    "pending_identities": 1
+   },
+   "per_arm_local": {},
+   "decisions": {
+    "flagsmith": 33
+   },
+   "arrivals_per_hour": [
+    11,
+    11,
+    11
+   ],
+   "independence": {
+    "identities": 33,
+    "networks": 33,
+    "largest_network": 1,
+    "identities_sharing_a_network": 12,
+    "share_sharing": 0.1111,
+    "histogram": {
+     "1": 88,
+     "2": 6
+    }
+   },
+   "nft": {
+    "ban4": 11,
+    "ban6": 0,
+    "tarpit4": 11,
+    "tarpit6": 0
+   },
+   "reachable": true,
+   "name": "host 3"
+  }
+ ],
+ "tarpit_open_sockets_total": 33,
+ "tarpit_peak_open_sockets_max": 22,
+ "error": null,
+ "mode": "live",
+ "snapshot_of": null,
+ "provenance": "live",
+ "reconciliation_tolerance": {
+  "absolute": 2,
+  "relative": 0.01,
+  "rule": "abs(diff) <= max(absolute, relative * host_sent)"
+ },
+ "hosts_unreachable": 0,
+ "_fixture": {
+  "generated_ago_s": 20,
+  "as_of_ago_s": 600,
+  "bucket_hours_ago": 12
+ }
+}

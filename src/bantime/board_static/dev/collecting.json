@@ -1,0 +1,776 @@
+{
+ "version": "0.1.0",
+ "data_source": "live",
+ "note": "FIXTURE: synthetic numbers for layout checks only.",
+ "generated_epoch": 946684800,
+ "thresholds": {
+  "min_identities_per_arm": 50,
+  "min_conversions": 5,
+  "win_probability": 0.95
+ },
+ "experiments": {
+  "main": {
+   "key": "main",
+   "title": "Main experiment (unit: one IP)",
+   "flag": "bantime_ssh_offender_policy",
+   "experiment_id": 101,
+   "name": "bantime main FIXTURE",
+   "status": "running",
+   "started_at": "2000-01-01T00:00:00+00:00",
+   "ended_at": null,
+   "rollout_decision": null,
+   "rollout_variant": null,
+   "arm_labels": {
+    "control": "ban_10m (control)",
+    "ban_24h": "ban_24h",
+    "tarpit": "tarpit"
+   },
+   "results_as_of": "2000-01-01T00:00:00+00:00",
+   "results_is_final": false,
+   "results_last_error_at": null,
+   "exposures_as_of": "2000-01-01T00:00:00+00:00",
+   "excluded_identities": 1,
+   "exposures_timeseries": [
+    {
+     "bucket": 0,
+     "new_identities": {
+      "control": 3,
+      "ban_24h": 3,
+      "tarpit": 1
+     }
+    },
+    {
+     "bucket": 1,
+     "new_identities": {
+      "control": 2,
+      "ban_24h": 4,
+      "tarpit": 1
+     }
+    },
+    {
+     "bucket": 2,
+     "new_identities": {
+      "control": 2,
+      "ban_24h": 3,
+      "tarpit": 2
+     }
+    },
+    {
+     "bucket": 3,
+     "new_identities": {
+      "control": 3,
+      "ban_24h": 3,
+      "tarpit": 1
+     }
+    },
+    {
+     "bucket": 4,
+     "new_identities": {
+      "control": 2,
+      "ban_24h": 4,
+      "tarpit": 1
+     }
+    },
+    {
+     "bucket": 5,
+     "new_identities": {
+      "control": 2,
+      "ban_24h": 3,
+      "tarpit": 2
+     }
+    },
+    {
+     "bucket": 6,
+     "new_identities": {
+      "control": 3,
+      "ban_24h": 3,
+      "tarpit": 1
+     }
+    },
+    {
+     "bucket": 7,
+     "new_identities": {
+      "control": 2,
+      "ban_24h": 4,
+      "tarpit": 1
+     }
+    },
+    {
+     "bucket": 8,
+     "new_identities": {
+      "control": 2,
+      "ban_24h": 3,
+      "tarpit": 2
+     }
+    },
+    {
+     "bucket": 9,
+     "new_identities": {
+      "control": 3,
+      "ban_24h": 3,
+      "tarpit": 1
+     }
+    },
+    {
+     "bucket": 10,
+     "new_identities": {
+      "control": 2,
+      "ban_24h": 4,
+      "tarpit": 1
+     }
+    },
+    {
+     "bucket": 11,
+     "new_identities": {
+      "control": 2,
+      "ban_24h": 3,
+      "tarpit": 2
+     }
+    }
+   ],
+   "identities": {
+    "control": 33,
+    "ban_24h": 44,
+    "tarpit": 22
+   },
+   "srm_p_value": null,
+   "metrics": [
+    {
+     "metric_id": 1,
+     "name": "bantime_returned",
+     "role": "primary",
+     "aggregation": "occurrence",
+     "direction": "down",
+     "expected_direction": "decrease",
+     "variants": {
+      "control": {
+       "n": 33,
+       "sum": 3.0,
+       "mean": 0.09090909090909091
+      },
+      "ban_24h": {
+       "n": 44,
+       "sum": 2.0,
+       "mean": 0.045454545454545456
+      },
+      "tarpit": {
+       "n": 22,
+       "sum": 1.0,
+       "mean": 0.045454545454545456
+      }
+     },
+     "inference": {
+      "ban_24h": null,
+      "tarpit": null
+     },
+     "conversions_timeseries": null
+    },
+    {
+     "metric_id": 2,
+     "name": "bantime_knocks",
+     "role": "secondary",
+     "aggregation": "count",
+     "direction": "down",
+     "expected_direction": "decrease",
+     "variants": {
+      "control": {
+       "n": 33,
+       "sum": 333.0,
+       "mean": 10.090909090909092
+      },
+      "ban_24h": {
+       "n": 44,
+       "sum": 222.0,
+       "mean": 5.045454545454546
+      },
+      "tarpit": {
+       "n": 22,
+       "sum": 111.0,
+       "mean": 5.045454545454546
+      }
+     },
+     "inference": {
+      "ban_24h": null,
+      "tarpit": null
+     },
+     "conversions_timeseries": null
+    }
+   ]
+  },
+  "aa": {
+   "key": "aa",
+   "title": "A/A run (two identical 10-minute bans)",
+   "flag": "bantime_ssh_offender_policy_aa",
+   "experiment_id": 102,
+   "name": "bantime aa FIXTURE",
+   "status": "running",
+   "started_at": "2000-01-01T00:00:00+00:00",
+   "ended_at": null,
+   "rollout_decision": null,
+   "rollout_variant": null,
+   "arm_labels": {
+    "control": "ban_10m (A, control)",
+    "ban_10m_b": "ban_10m (B)"
+   },
+   "results_as_of": "2000-01-01T00:00:00+00:00",
+   "results_is_final": false,
+   "results_last_error_at": null,
+   "exposures_as_of": "2000-01-01T00:00:00+00:00",
+   "excluded_identities": 1,
+   "exposures_timeseries": [
+    {
+     "bucket": 0,
+     "new_identities": {
+      "control": 4,
+      "ban_10m_b": 4
+     }
+    },
+    {
+     "bucket": 1,
+     "new_identities": {
+      "control": 3,
+      "ban_10m_b": 5
+     }
+    },
+    {
+     "bucket": 2,
+     "new_identities": {
+      "control": 3,
+      "ban_10m_b": 4
+     }
+    },
+    {
+     "bucket": 3,
+     "new_identities": {
+      "control": 4,
+      "ban_10m_b": 4
+     }
+    },
+    {
+     "bucket": 4,
+     "new_identities": {
+      "control": 3,
+      "ban_10m_b": 5
+     }
+    },
+    {
+     "bucket": 5,
+     "new_identities": {
+      "control": 3,
+      "ban_10m_b": 4
+     }
+    },
+    {
+     "bucket": 6,
+     "new_identities": {
+      "control": 4,
+      "ban_10m_b": 4
+     }
+    },
+    {
+     "bucket": 7,
+     "new_identities": {
+      "control": 3,
+      "ban_10m_b": 5
+     }
+    },
+    {
+     "bucket": 8,
+     "new_identities": {
+      "control": 3,
+      "ban_10m_b": 4
+     }
+    },
+    {
+     "bucket": 9,
+     "new_identities": {
+      "control": 4,
+      "ban_10m_b": 4
+     }
+    },
+    {
+     "bucket": 10,
+     "new_identities": {
+      "control": 3,
+      "ban_10m_b": 5
+     }
+    },
+    {
+     "bucket": 11,
+     "new_identities": {
+      "control": 3,
+      "ban_10m_b": 4
+     }
+    }
+   ],
+   "identities": {
+    "control": 44,
+    "ban_10m_b": 55
+   },
+   "srm_p_value": null,
+   "metrics": [
+    {
+     "metric_id": 1,
+     "name": "bantime_returned",
+     "role": "primary",
+     "aggregation": "occurrence",
+     "direction": "down",
+     "expected_direction": "decrease",
+     "variants": {
+      "control": {
+       "n": 44,
+       "sum": 2.0,
+       "mean": 0.045454545454545456
+      },
+      "ban_10m_b": {
+       "n": 55,
+       "sum": 3.0,
+       "mean": 0.05454545454545454
+      }
+     },
+     "inference": {
+      "ban_10m_b": null
+     },
+     "conversions_timeseries": null
+    }
+   ]
+  },
+  "net24": {
+   "key": "net24",
+   "title": "Independence check (unit: one /24)",
+   "flag": "bantime_ssh_offender_policy_net24",
+   "experiment_id": 103,
+   "name": "bantime net24 FIXTURE",
+   "status": "running",
+   "started_at": "2000-01-01T00:00:00+00:00",
+   "ended_at": null,
+   "rollout_decision": null,
+   "rollout_variant": null,
+   "arm_labels": {
+    "control": "ban_10m (control)",
+    "ban_24h": "ban_24h",
+    "tarpit": "tarpit"
+   },
+   "results_as_of": "2000-01-01T00:00:00+00:00",
+   "results_is_final": false,
+   "results_last_error_at": null,
+   "exposures_as_of": "2000-01-01T00:00:00+00:00",
+   "excluded_identities": 1,
+   "exposures_timeseries": [
+    {
+     "bucket": 0,
+     "new_identities": {
+      "control": 1,
+      "ban_24h": 0,
+      "tarpit": 0
+     }
+    },
+    {
+     "bucket": 1,
+     "new_identities": {
+      "control": 0,
+      "ban_24h": 1,
+      "tarpit": 0
+     }
+    },
+    {
+     "bucket": 2,
+     "new_identities": {
+      "control": 0,
+      "ban_24h": 0,
+      "tarpit": 1
+     }
+    },
+    {
+     "bucket": 3,
+     "new_identities": {
+      "control": 1,
+      "ban_24h": 0,
+      "tarpit": 0
+     }
+    },
+    {
+     "bucket": 4,
+     "new_identities": {
+      "control": 0,
+      "ban_24h": 1,
+      "tarpit": 0
+     }
+    },
+    {
+     "bucket": 5,
+     "new_identities": {
+      "control": 0,
+      "ban_24h": 0,
+      "tarpit": 1
+     }
+    },
+    {
+     "bucket": 6,
+     "new_identities": {
+      "control": 1,
+      "ban_24h": 0,
+      "tarpit": 0
+     }
+    },
+    {
+     "bucket": 7,
+     "new_identities": {
+      "control": 0,
+      "ban_24h": 1,
+      "tarpit": 0
+     }
+    },
+    {
+     "bucket": 8,
+     "new_identities": {
+      "control": 0,
+      "ban_24h": 0,
+      "tarpit": 1
+     }
+    },
+    {
+     "bucket": 9,
+     "new_identities": {
+      "control": 1,
+      "ban_24h": 0,
+      "tarpit": 0
+     }
+    },
+    {
+     "bucket": 10,
+     "new_identities": {
+      "control": 0,
+      "ban_24h": 1,
+      "tarpit": 0
+     }
+    },
+    {
+     "bucket": 11,
+     "new_identities": {
+      "control": 0,
+      "ban_24h": 0,
+      "tarpit": 1
+     }
+    }
+   ],
+   "identities": {
+    "control": 11,
+    "ban_24h": 11,
+    "tarpit": 11
+   },
+   "srm_p_value": null,
+   "metrics": [
+    {
+     "metric_id": 1,
+     "name": "bantime_returned",
+     "role": "primary",
+     "aggregation": "occurrence",
+     "direction": "down",
+     "expected_direction": "decrease",
+     "variants": {
+      "control": {
+       "n": 11,
+       "sum": 9.0,
+       "mean": 0.8181818181818182
+      },
+      "ban_24h": {
+       "n": 11,
+       "sum": 8.0,
+       "mean": 0.7272727272727273
+      },
+      "tarpit": {
+       "n": 11,
+       "sum": 9.0,
+       "mean": 0.8181818181818182
+      }
+     },
+     "inference": {
+      "ban_24h": null,
+      "tarpit": null
+     },
+     "conversions_timeseries": null
+    }
+   ]
+  }
+ },
+ "aa": {
+  "state": "collecting",
+  "text": "FIXTURE A/A text.",
+  "values": []
+ },
+ "hosts": [
+  {
+   "source": "host",
+   "version": "0.1.0",
+   "host_group": "production",
+   "flag": "bantime_ssh_offender_policy",
+   "unit": "ip",
+   "namespace": "",
+   "mode": "local",
+   "time_scale": 1.0,
+   "host_seconds_per_hour": 3600.0,
+   "return_window_host_seconds": 86400.0,
+   "tarpit": {
+    "source": "host",
+    "open_sockets": 11,
+    "peak_open_sockets": 22,
+    "accepted": 333,
+    "rejected_full": 0,
+    "rejected_per_source": 0,
+    "closed": 322,
+    "held_seconds_total": 4444.4,
+    "longest_open_seconds": 555.5,
+    "bytes_sent": 66666,
+    "max_clients": 1024,
+    "max_per_source": 16,
+    "uptime_seconds": 7777.7
+   },
+   "uptime_seconds": 7777.7,
+   "knock_source": "nflog",
+   "flagsmith_document_loaded": true,
+   "event_delivery": {
+    "queued": 999,
+    "delivered": 999,
+    "dropped_uncertain": 0,
+    "dropped_rejected": 0,
+    "dropped_overflow": 0,
+    "retried_batches": 1,
+    "by_event": {}
+   },
+   "killswitch": {
+    "on": false,
+    "checked_at_age": 1.1,
+    "error": null
+   },
+   "counters": {
+    "knocks_seen": 1111,
+    "knocks_unexposed": 111,
+    "knocks_trusted": 0,
+    "guesses_seen": 2222,
+    "events_sent": {
+     "knock": 999
+    },
+    "suppressed_killswitch": 0,
+    "replayed": 1,
+    "send_errors": 0,
+    "pending_identities": 1
+   },
+   "per_arm_local": {},
+   "decisions": {
+    "flagsmith": 111
+   },
+   "arrivals_per_hour": [
+    11,
+    11,
+    11
+   ],
+   "independence": {
+    "identities": 111,
+    "networks": 99,
+    "largest_network": 3,
+    "identities_sharing_a_network": 12,
+    "share_sharing": 0.1111,
+    "histogram": {
+     "1": 88,
+     "2": 6
+    }
+   },
+   "nft": {
+    "ban4": 11,
+    "ban6": 0,
+    "tarpit4": 11,
+    "tarpit6": 0
+   },
+   "reachable": true,
+   "name": "host 1"
+  },
+  {
+   "source": "host",
+   "version": "0.1.0",
+   "host_group": "production",
+   "flag": "bantime_ssh_offender_policy_aa",
+   "unit": "ip",
+   "namespace": "",
+   "mode": "local",
+   "time_scale": 1.0,
+   "host_seconds_per_hour": 3600.0,
+   "return_window_host_seconds": 86400.0,
+   "tarpit": {
+    "source": "host",
+    "open_sockets": 11,
+    "peak_open_sockets": 22,
+    "accepted": 333,
+    "rejected_full": 0,
+    "rejected_per_source": 0,
+    "closed": 322,
+    "held_seconds_total": 4444.4,
+    "longest_open_seconds": 555.5,
+    "bytes_sent": 66666,
+    "max_clients": 1024,
+    "max_per_source": 16,
+    "uptime_seconds": 7777.7
+   },
+   "uptime_seconds": 7777.7,
+   "knock_source": "nflog",
+   "flagsmith_document_loaded": true,
+   "event_delivery": {
+    "queued": 999,
+    "delivered": 999,
+    "dropped_uncertain": 0,
+    "dropped_rejected": 0,
+    "dropped_overflow": 0,
+    "retried_batches": 1,
+    "by_event": {}
+   },
+   "killswitch": {
+    "on": false,
+    "checked_at_age": 1.1,
+    "error": null
+   },
+   "counters": {
+    "knocks_seen": 1111,
+    "knocks_unexposed": 111,
+    "knocks_trusted": 0,
+    "guesses_seen": 2222,
+    "events_sent": {
+     "knock": 999
+    },
+    "suppressed_killswitch": 0,
+    "replayed": 1,
+    "send_errors": 0,
+    "pending_identities": 1
+   },
+   "per_arm_local": {},
+   "decisions": {
+    "flagsmith": 105
+   },
+   "arrivals_per_hour": [
+    11,
+    11,
+    11
+   ],
+   "independence": {
+    "identities": 105,
+    "networks": 55,
+    "largest_network": 3,
+    "identities_sharing_a_network": 12,
+    "share_sharing": 0.1111,
+    "histogram": {
+     "1": 88,
+     "2": 6
+    }
+   },
+   "nft": {
+    "ban4": 11,
+    "ban6": 0,
+    "tarpit4": 11,
+    "tarpit6": 0
+   },
+   "reachable": true,
+   "name": "host 2"
+  },
+  {
+   "source": "host",
+   "version": "0.1.0",
+   "host_group": "production",
+   "flag": "bantime_ssh_offender_policy_net24",
+   "unit": "net24",
+   "namespace": "",
+   "mode": "local",
+   "time_scale": 1.0,
+   "host_seconds_per_hour": 3600.0,
+   "return_window_host_seconds": 86400.0,
+   "tarpit": {
+    "source": "host",
+    "open_sockets": 11,
+    "peak_open_sockets": 22,
+    "accepted": 333,
+    "rejected_full": 0,
+    "rejected_per_source": 0,
+    "closed": 322,
+    "held_seconds_total": 4444.4,
+    "longest_open_seconds": 555.5,
+    "bytes_sent": 66666,
+    "max_clients": 1024,
+    "max_per_source": 16,
+    "uptime_seconds": 7777.7
+   },
+   "uptime_seconds": 7777.7,
+   "knock_source": "nflog",
+   "flagsmith_document_loaded": true,
+   "event_delivery": {
+    "queued": 999,
+    "delivered": 999,
+    "dropped_uncertain": 0,
+    "dropped_rejected": 0,
+    "dropped_overflow": 0,
+    "retried_batches": 1,
+    "by_event": {}
+   },
+   "killswitch": {
+    "on": false,
+    "checked_at_age": 1.1,
+    "error": null
+   },
+   "counters": {
+    "knocks_seen": 1111,
+    "knocks_unexposed": 111,
+    "knocks_trusted": 0,
+    "guesses_seen": 2222,
+    "events_sent": {
+     "knock": 999
+    },
+    "suppressed_killswitch": 0,
+    "replayed": 1,
+    "send_errors": 0,
+    "pending_identities": 1
+   },
+   "per_arm_local": {},
+   "decisions": {
+    "flagsmith": 33
+   },
+   "arrivals_per_hour": [
+    11,
+    11,
+    11
+   ],
+   "independence": {
+    "identities": 33,
+    "networks": 33,
+    "largest_network": 1,
+    "identities_sharing_a_network": 12,
+    "share_sharing": 0.1111,
+    "histogram": {
+     "1": 88,
+     "2": 6
+    }
+   },
+   "nft": {
+    "ban4": 11,
+    "ban6": 0,
+    "tarpit4": 11,
+    "tarpit6": 0
+   },
+   "reachable": true,
+   "name": "host 3"
+  }
+ ],
+ "tarpit_open_sockets_total": 33,
+ "tarpit_peak_open_sockets_max": 22,
+ "error": null,
+ "mode": "live",
+ "snapshot_of": null,
+ "provenance": "live",
+ "reconciliation_tolerance": {
+  "absolute": 2,
+  "relative": 0.01,
+  "rule": "abs(diff) <= max(absolute, relative * host_sent)"
+ },
+ "hosts_unreachable": 0,
+ "_fixture": {
+  "generated_ago_s": 20,
+  "as_of_ago_s": 600,
+  "bucket_hours_ago": 12
+ }
+}

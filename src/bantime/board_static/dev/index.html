@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Bantime board (dev preview)</title>
+<link rel="stylesheet" href="../board.css">
+</head>
+<body>
+<!-- Dev preview of the board. Serve board_static with any static server, e.g.
+     python -m http.server -d src/bantime/board_static 8151, then open /dev/?fixture=computed
+     Fixtures are synthetic. bantime board never serves this directory. -->
+<nav class="devnav" aria-label="Fixtures">FIXTURES:
+  <a href="?fixture=collecting">collecting</a>
+  <a href="?fixture=computed">computed</a>
+  <a href="?fixture=lab">lab</a>
+  <a href="?fixture=planted">planted</a>
+  <a href="?fixture=snapshot">snapshot</a>
+  <a href="?fixture=stale">stale</a>
+  <a href="?fixture=flagsmith-error">flagsmith-error</a>
+  <a href="?fixture=flagsmith-error-empty">flagsmith-error-empty</a>
+  <a href="?fixture=no-experiment">no-experiment</a>
+  <a href="?fixture=not-started">not-started</a>
+  <a href="?fixture=no-identities">no-identities</a>
+  <a href="?fixture=killswitch">killswitch</a>
+  <a href="?fixture=completed">completed</a>
+  <a href="?fixture=hosts-unreachable">hosts-unreachable</a>
+  <a href="?fixture=reconciliation-off">reconciliation-off</a>
+  <a href="?fixture=computed&amp;film">computed + film</a>
+  <a href="?">no fixture (fetch fails)</a>
+</nav>
+<div id="app" class="app" aria-busy="true">
+  <header class="masthead">
+    <p class="eyebrow">Bantime &middot; a fail2ban experiment run by Flagsmith</p>
+    <h1>Which ban actually makes SSH bots go away?</h1>
+    <div class="stickers"><span class="sticker s-pending">Loading data source</span></div>
+    <p class="dataline muted">Reading the latest results from Flagsmith&hellip;</p>
+  </header>
+  <main class="skeleton" aria-hidden="true"><div class="sheet sk"></div><div class="sheet sk"></div></main>
+</div>
+<script src="../board.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+ "experiments": {},
+ "hosts": [],
+ "aa": null,
+ "data_source": "live",
+ "mode": "live",
+ "snapshot_of": null,
+ "provenance": "live",
+ "reconciliation_tolerance": {
+  "absolute": 2,
+  "relative": 0.01,
+  "rule": "abs(diff) <= max(absolute, relative * host_sent)"
+ },
+ "error": "Could not reach Flagsmith (ConnectionError). Showing the last good data, if any."
+}

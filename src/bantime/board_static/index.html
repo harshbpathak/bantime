@@ -3,32 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Bantime results</title>
 <link rel="stylesheet" href="/static/board.css">
 </head>
 <body>
-<header class="top">
-  <div>
-    <p class="eyebrow">Bantime, a fail2ban experiment run by Flagsmith</p>
+<div id="app" class="app" aria-busy="true">
+  <header class="masthead">
+    <p class="eyebrow">Bantime &middot; a fail2ban experiment run by Flagsmith</p>
     <h1>Which ban actually makes SSH bots go away?</h1>
-  </div>
-  <div id="source" class="source" role="status" aria-live="polite">loading</div>
-</header>
-<main>
-  <section id="error" class="error" hidden></section>
-  <section id="aa" class="card aa" aria-labelledby="aa-h">
-    <h2 id="aa-h">A/A check</h2>
-    <p id="aa-text" class="muted">loading</p>
-  </section>
-  <div id="experiments"></div>
-  <section class="card" aria-labelledby="hosts-h">
-    <h2 id="hosts-h">Hosts <span class="tag host">host-side, not from Flagsmith</span></h2>
-    <div id="hosts" class="muted">loading</div>
-  </section>
-  <p class="foot muted">Lift, interval and chance to win are copied from Flagsmith's experiment results endpoint;
-    lower is better for every metric. Identities are salted hashes of attacker addresses; no address is shown or stored here.
-    <span id="generated"></span></p>
-</main>
+    <div class="stickers"><span class="sticker s-pending">Loading data source</span></div>
+    <p class="dataline muted">Reading the latest results from Flagsmith&hellip;</p>
+  </header>
+  <main class="skeleton" aria-hidden="true"><div class="sheet sk"></div><div class="sheet sk"></div></main>
+</div>
+<noscript><p class="noscript">This board needs JavaScript to draw its charts. The raw numbers are at <a href="/api/board">/api/board</a>.</p></noscript>
 <script src="/static/board.js"></script>
 </body>
 </html>

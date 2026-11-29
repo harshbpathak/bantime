@@ -1,0 +1,35 @@
+{
+ "version": "0.1.0",
+ "data_source": "live",
+ "note": "FIXTURE: synthetic numbers for layout checks only.",
+ "generated_epoch": 946684800,
+ "thresholds": {
+  "min_identities_per_arm": 50,
+  "min_conversions": 5,
+  "win_probability": 0.95
+ },
+ "experiments": {},
+ "aa": {
+  "state": "missing",
+  "text": "FIXTURE A/A text.",
+  "values": []
+ },
+ "hosts": [],
+ "tarpit_open_sockets_total": 0,
+ "tarpit_peak_open_sockets_max": 0,
+ "error": null,
+ "mode": "live",
+ "snapshot_of": null,
+ "provenance": "live",
+ "reconciliation_tolerance": {
+  "absolute": 2,
+  "relative": 0.01,
+  "rule": "abs(diff) <= max(absolute, relative * host_sent)"
+ },
+ "hosts_unreachable": 0,
+ "_fixture": {
+  "generated_ago_s": 20,
+  "as_of_ago_s": 600,
+  "bucket_hours_ago": 12
+ }
+}
