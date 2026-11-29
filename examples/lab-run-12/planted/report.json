@@ -182,6 +182,12 @@
         "ban_24h": "{\"mode\": \"ban\", \"seconds\": 86400}",
         "tarpit": "{\"mode\": \"tarpit\", \"seconds\": 86400}"
       },
+      "reconciliation_tolerance": {
+        "absolute": 2,
+        "relative": 0.01,
+        "rule": "abs(diff) <= max(absolute, relative * host_sent)"
+      },
+      "rollout_arm": null,
       "reconciliation": [
         {
           "metric": "bantime_returned",
@@ -193,8 +199,10 @@
           "host_source": "per_arm_local",
           "hosts_reporting": 2,
           "host_complete": true,
+          "comparable": false,
           "diff": -112.0,
-          "within_tolerance": false
+          "within_tolerance": null,
+          "explanation": null
         },
         {
           "metric": "bantime_returned",
@@ -206,8 +214,10 @@
           "host_source": "per_arm_local",
           "hosts_reporting": 2,
           "host_complete": true,
+          "comparable": false,
           "diff": -31.0,
-          "within_tolerance": false
+          "within_tolerance": null,
+          "explanation": null
         },
         {
           "metric": "bantime_returned",
@@ -219,8 +229,10 @@
           "host_source": "per_arm_local",
           "hosts_reporting": 2,
           "host_complete": true,
+          "comparable": false,
           "diff": -21.0,
-          "within_tolerance": false
+          "within_tolerance": null,
+          "explanation": null
         },
         {
           "metric": "bantime_returned",
@@ -232,8 +244,9 @@
           "host_source": "event_delivery.by_event",
           "hosts_reporting": 2,
           "host_complete": true,
+          "comparable": false,
           "diff": -159.0,
-          "within_tolerance": false
+          "within_tolerance": null
         },
         {
           "metric": "bantime_guesses",
@@ -245,8 +258,10 @@
           "host_source": "per_arm_local",
           "hosts_reporting": 2,
           "host_complete": true,
+          "comparable": true,
           "diff": -47.0,
-          "within_tolerance": true
+          "within_tolerance": true,
+          "explanation": null
         },
         {
           "metric": "bantime_guesses",
@@ -258,8 +273,10 @@
           "host_source": "per_arm_local",
           "hosts_reporting": 2,
           "host_complete": true,
+          "comparable": true,
           "diff": -6.0,
-          "within_tolerance": false
+          "within_tolerance": false,
+          "explanation": "explained: 133 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low)"
         },
         {
           "metric": "bantime_guesses",
@@ -271,8 +288,10 @@
           "host_source": "per_arm_local",
           "hosts_reporting": 2,
           "host_complete": true,
+          "comparable": true,
           "diff": -1.0,
-          "within_tolerance": true
+          "within_tolerance": true,
+          "explanation": null
         },
         {
           "metric": "bantime_guesses",
@@ -284,6 +303,7 @@
           "host_source": "event_delivery.by_event",
           "hosts_reporting": 2,
           "host_complete": true,
+          "comparable": true,
           "diff": 0.0,
           "within_tolerance": true
         },
@@ -297,8 +317,10 @@
           "host_source": "per_arm_local",
           "hosts_reporting": 2,
           "host_complete": true,
+          "comparable": true,
           "diff": -55.0,
-          "within_tolerance": false
+          "within_tolerance": false,
+          "explanation": "explained: 133 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low)"
         },
         {
           "metric": "bantime_knocks",
@@ -310,8 +332,10 @@
           "host_source": "per_arm_local",
           "hosts_reporting": 2,
           "host_complete": true,
+          "comparable": true,
           "diff": -16.0,
-          "within_tolerance": false
+          "within_tolerance": false,
+          "explanation": "explained: 133 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low)"
         },
         {
           "metric": "bantime_knocks",
@@ -323,8 +347,10 @@
           "host_source": "per_arm_local",
           "hosts_reporting": 2,
           "host_complete": true,
+          "comparable": true,
           "diff": -3.0,
-          "within_tolerance": true
+          "within_tolerance": true,
+          "explanation": null
         },
         {
           "metric": "bantime_knocks",
@@ -336,15 +362,11 @@
           "host_source": "event_delivery.by_event",
           "hosts_reporting": 2,
           "host_complete": true,
+          "comparable": true,
           "diff": 0.0,
           "within_tolerance": true
         }
-      ],
-      "reconciliation_tolerance": {
-        "absolute": 2,
-        "relative": 0.01,
-        "rule": "abs(diff) <= max(absolute, relative * host_sent)"
-      }
+      ]
     }
   },
   "refresh": {

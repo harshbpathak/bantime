@@ -2,7 +2,7 @@
 
 **Data source: lab simulation.** Scripted bots in docker on one machine; time compressed so one real hour = 10 s. These numbers show the pipeline works; they say nothing about real attackers.
 
-Every number below was copied from Flagsmith's experiment results endpoint by `bantime report`; lower is better for all three metrics. Flagsmith reports "collecting data" until each arm has 50 identities (and, for the Occurrence metric, 5 conversions).
+Every number below was copied from Flagsmith's experiment results endpoint by `bantime report`; lower is better for all three metrics. Flagsmith computes no inference (lift, interval, chance to win) until each arm has 50 identities (and, for the Occurrence metric, 5 conversions); where it computed none, the tables say "Flagsmith returned null."
 
 #### Results table (primary metric)
 
@@ -26,8 +26,8 @@ Every number below was copied from Flagsmith's experiment results endpoint by `b
 | Arm | Policy JSON | Identities | Returned (sum/n) | Lift | 95% interval | Chance to win | Provenance |
 |---|---|---:|---:|---:|---|---:|---|
 | ban_10m (control) | `{"mode": "ban", "seconds": 600}` | 13 | 13/13 | baseline | baseline | baseline | lab |
-| ban_24h | `{"mode": "ban", "seconds": 86400}` | 14 | 14/14 | collecting data | collecting data | collecting data | lab |
-| tarpit | `{"mode": "tarpit", "seconds": 86400}` | 14 | 14/14 | collecting data | collecting data | collecting data | lab |
+| ban_24h | `{"mode": "ban", "seconds": 86400}` | 14 | 14/14 | Flagsmith returned null. | Flagsmith returned null. | Flagsmith returned null. | lab |
+| tarpit | `{"mode": "tarpit", "seconds": 86400}` | 14 | 14/14 | Flagsmith returned null. | Flagsmith returned null. | Flagsmith returned null. | lab |
 
 #### Main experiment (unit: one IP)
 
@@ -54,17 +54,17 @@ Count metrics (`bantime_knocks`, `bantime_guesses`) are sent at most once, so a 
 
 | Metric | Arm | Flagsmith sum | Host count | Host source | Diff | Within tolerance |
 |---|---|---:|---:|---|---:|---|
-| bantime_returned | ban_10m (control) | 65 | 124 | per_arm_local | -59 | **NO** |
-| bantime_returned | ban_24h | 58 | 112 | per_arm_local | -54 | **NO** |
-| bantime_returned | tarpit | 63 | 124 | per_arm_local | -61 | **NO** |
-| bantime_returned | all arms | 186 | 351 | event_delivery.by_event | -165 | **NO** |
-| bantime_guesses | ban_10m (control) | 1976 | 2050 | per_arm_local | -74 | **NO** |
-| bantime_guesses | ban_24h | 436 | 452 | per_arm_local | -16 | **NO** |
-| bantime_guesses | tarpit | 487 | 498 | per_arm_local | -11 | **NO** |
+| bantime_returned | ban_10m (control) | 65 | 124 | per_arm_local | -59 | not comparable (each host sends its own returned for the same identity) |
+| bantime_returned | ban_24h | 58 | 112 | per_arm_local | -54 | not comparable (each host sends its own returned for the same identity) |
+| bantime_returned | tarpit | 63 | 124 | per_arm_local | -61 | not comparable (each host sends its own returned for the same identity) |
+| bantime_returned | all arms | 186 | 351 | event_delivery.by_event | -165 | not comparable (each host sends its own returned for the same identity) |
+| bantime_guesses | ban_10m (control) | 1976 | 2050 | per_arm_local | -74 | **NO**; explained: 215 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low) |
+| bantime_guesses | ban_24h | 436 | 452 | per_arm_local | -16 | **NO**; explained: 215 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low) |
+| bantime_guesses | tarpit | 487 | 498 | per_arm_local | -11 | **NO**; explained: 215 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low) |
 | bantime_guesses | all arms | 2899 | 2899 | event_delivery.by_event | +0 | yes |
-| bantime_knocks | ban_10m (control) | 1922 | 1981 | per_arm_local | -59 | **NO** |
-| bantime_knocks | ban_24h | 765 | 797 | per_arm_local | -32 | **NO** |
-| bantime_knocks | tarpit | 861 | 875 | per_arm_local | -14 | **NO** |
+| bantime_knocks | ban_10m (control) | 1922 | 1981 | per_arm_local | -59 | **NO**; explained: 215 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low) |
+| bantime_knocks | ban_24h | 765 | 797 | per_arm_local | -32 | **NO**; explained: 215 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low) |
+| bantime_knocks | tarpit | 861 | 875 | per_arm_local | -14 | **NO**; explained: 215 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low) |
 | bantime_knocks | all arms | 3548 | 3548 | event_delivery.by_event | +0 | yes |
 
 #### A/A run (two identical 10-minute bans)
@@ -91,11 +91,11 @@ Count metrics (`bantime_knocks`, `bantime_guesses`) are sent at most once, so a 
 | bantime_returned | ban_10m (A, control) | 91 | 91 | per_arm_local | +0 | yes |
 | bantime_returned | ban_10m (B) | 90 | 92 | per_arm_local | -2 | yes |
 | bantime_returned | all arms | 181 | 181 | event_delivery.by_event | +0 | yes |
-| bantime_guesses | ban_10m (A, control) | 1455 | 1485 | per_arm_local | -30 | **NO** |
-| bantime_guesses | ban_10m (B) | 1486 | 1526 | per_arm_local | -40 | **NO** |
+| bantime_guesses | ban_10m (A, control) | 1455 | 1485 | per_arm_local | -30 | **NO**; explained: 141 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low) |
+| bantime_guesses | ban_10m (B) | 1486 | 1526 | per_arm_local | -40 | **NO**; explained: 141 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low) |
 | bantime_guesses | all arms | 2941 | 2941 | event_delivery.by_event | +0 | yes |
-| bantime_knocks | ban_10m (A, control) | 1421 | 1454 | per_arm_local | -33 | **NO** |
-| bantime_knocks | ban_10m (B) | 1445 | 1481 | per_arm_local | -36 | **NO** |
+| bantime_knocks | ban_10m (A, control) | 1421 | 1454 | per_arm_local | -33 | **NO**; explained: 141 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low) |
+| bantime_knocks | ban_10m (B) | 1445 | 1481 | per_arm_local | -36 | **NO**; explained: 141 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low) |
 | bantime_knocks | all arms | 2866 | 2866 | event_delivery.by_event | +0 | yes |
 
 #### Independence check (unit: one /24)
@@ -110,12 +110,12 @@ Flag `bantime_ssh_offender_policy_net24`, experiment "bantime net24 lab run 2" (
 
 | Metric | Arm vs control | Lift | 95% interval | Chance to win |
 |---|---|---:|---|---:|
-| bantime_returned (primary) | tarpit | collecting data | | |
-| bantime_returned (primary) | ban_24h | collecting data | | |
-| bantime_guesses (secondary) | tarpit | collecting data | | |
-| bantime_guesses (secondary) | ban_24h | collecting data | | |
-| bantime_knocks (secondary) | tarpit | collecting data | | |
-| bantime_knocks (secondary) | ban_24h | collecting data | | |
+| bantime_returned (primary) | tarpit | Flagsmith returned null. | | |
+| bantime_returned (primary) | ban_24h | Flagsmith returned null. | | |
+| bantime_guesses (secondary) | tarpit | Flagsmith returned null. | | |
+| bantime_guesses (secondary) | ban_24h | Flagsmith returned null. | | |
+| bantime_knocks (secondary) | tarpit | Flagsmith returned null. | | |
+| bantime_knocks (secondary) | ban_24h | Flagsmith returned null. | | |
 
 Count metrics (`bantime_knocks`, `bantime_guesses`) are sent at most once, so a slow Flagsmith can make them slightly low, never high; the primary `bantime_returned` (Occurrence) counts each identity once.
 
@@ -131,7 +131,7 @@ Count metrics (`bantime_knocks`, `bantime_guesses`) are sent at most once, so a 
 | bantime_guesses | ban_24h | 439 | 443 | per_arm_local | -4 | yes |
 | bantime_guesses | tarpit | 433 | 434 | per_arm_local | -1 | yes |
 | bantime_guesses | all arms | 1920 | 1920 | event_delivery.by_event | +0 | yes |
-| bantime_knocks | ban_10m (control) | 1037 | 1049 | per_arm_local | -12 | **NO** |
+| bantime_knocks | ban_10m (control) | 1037 | 1049 | per_arm_local | -12 | **NO**; explained: 32 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low) |
 | bantime_knocks | ban_24h | 629 | 633 | per_arm_local | -4 | yes |
 | bantime_knocks | tarpit | 632 | 634 | per_arm_local | -2 | yes |
 | bantime_knocks | all arms | 2298 | 2298 | event_delivery.by_event | +0 | yes |

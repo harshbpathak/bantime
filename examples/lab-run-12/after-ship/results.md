@@ -18,6 +18,6 @@
 | Arm | Policy JSON | Identities | Returned (sum/n) | Lift | 95% interval | Chance to win | Provenance |
 |---|---|---:|---:|---:|---|---:|---|
 | ban_10m (control) | `{"mode": "ban", "seconds": 600}` | 13 | 13/13 | baseline | baseline | baseline | lab |
-| ban_24h | `{"mode": "ban", "seconds": 86400}` | 14 | 14/14 | collecting data | collecting data | collecting data | lab |
-| tarpit | `{"mode": "tarpit", "seconds": 86400}` | 14 | 14/14 | collecting data | collecting data | collecting data | lab |
+| ban_24h | `{"mode": "ban", "seconds": 86400}` | 14 | 14/14 | Flagsmith returned null. | Flagsmith returned null. | Flagsmith returned null. | lab |
+| tarpit | `{"mode": "tarpit", "seconds": 86400}` | 14 | 14/14 | Flagsmith returned null. | Flagsmith returned null. | Flagsmith returned null. | lab |
 

@@ -198,6 +198,12 @@
         "ban_24h": "{\"mode\": \"ban\", \"seconds\": 86400}",
         "tarpit": "{\"mode\": \"tarpit\", \"seconds\": 86400}"
       },
+      "reconciliation_tolerance": {
+        "absolute": 2,
+        "relative": 0.01,
+        "rule": "abs(diff) <= max(absolute, relative * host_sent)"
+      },
+      "rollout_arm": "ban_24h",
       "reconciliation": [
         {
           "metric": "bantime_returned",
@@ -376,12 +382,7 @@
           "diff": 0.0,
           "within_tolerance": true
         }
-      ],
-      "reconciliation_tolerance": {
-        "absolute": 2,
-        "relative": 0.01,
-        "rule": "abs(diff) <= max(absolute, relative * host_sent)"
-      }
+      ]
     },
     "aa": {
       "key": "aa",
@@ -536,6 +537,12 @@
         "control": "{\"mode\": \"ban\", \"seconds\": 600}",
         "ban_10m_b": "{\"mode\": \"ban\", \"seconds\": 600}"
       },
+      "reconciliation_tolerance": {
+        "absolute": 2,
+        "relative": 0.01,
+        "rule": "abs(diff) <= max(absolute, relative * host_sent)"
+      },
+      "rollout_arm": null,
       "reconciliation": [
         {
           "metric": "bantime_returned",
@@ -669,12 +676,7 @@
           "diff": 0.0,
           "within_tolerance": true
         }
-      ],
-      "reconciliation_tolerance": {
-        "absolute": 2,
-        "relative": 0.01,
-        "rule": "abs(diff) <= max(absolute, relative * host_sent)"
-      }
+      ]
     },
     "net24": {
       "key": "net24",
@@ -828,6 +830,12 @@
         "ban_24h": "{\"mode\": \"ban\", \"seconds\": 86400}",
         "tarpit": "{\"mode\": \"tarpit\", \"seconds\": 86400}"
       },
+      "reconciliation_tolerance": {
+        "absolute": 2,
+        "relative": 0.01,
+        "rule": "abs(diff) <= max(absolute, relative * host_sent)"
+      },
+      "rollout_arm": null,
       "reconciliation": [
         {
           "metric": "bantime_returned",
@@ -1006,12 +1014,7 @@
           "diff": 0.0,
           "within_tolerance": true
         }
-      ],
-      "reconciliation_tolerance": {
-        "absolute": 2,
-        "relative": 0.01,
-        "rule": "abs(diff) <= max(absolute, relative * host_sent)"
-      }
+      ]
     }
   },
   "refresh": {

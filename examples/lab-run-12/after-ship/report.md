@@ -2,7 +2,7 @@
 
 **Data source: lab simulation, lab run 12.** Scripted bots in docker on one machine; time compressed so one real hour = 10 s. These numbers show the pipeline works; they say nothing about real attackers. Read after the main experiment was completed with ban_24h rolled out (`lab/run.py ship`). Host-side counts are the capture taken at the end of the demo (examples/lab-run-12/report.json, `hosts`), because edge-1 and edge-2 were recreated afterwards for the planted run.
 
-Every number below was copied from Flagsmith's experiment results endpoint by `bantime report`; lower is better for all three metrics. Flagsmith reports "collecting data" until each arm has 50 identities (and, for the Occurrence metric, 5 conversions).
+Every number below was copied from Flagsmith's experiment results endpoint by `bantime report`; lower is better for all three metrics. Flagsmith computes no inference (lift, interval, chance to win) until each arm has 50 identities (and, for the Occurrence metric, 5 conversions); where it computed none, the tables say "Flagsmith returned null."
 
 #### Results table (primary metric)
 
@@ -26,12 +26,12 @@ Every number below was copied from Flagsmith's experiment results endpoint by `b
 | Arm | Policy JSON | Identities | Returned (sum/n) | Lift | 95% interval | Chance to win | Provenance |
 |---|---|---:|---:|---:|---|---:|---|
 | ban_10m (control) | `{"mode": "ban", "seconds": 600}` | 13 | 13/13 | baseline | baseline | baseline | lab |
-| ban_24h | `{"mode": "ban", "seconds": 86400}` | 14 | 14/14 | collecting data | collecting data | collecting data | lab |
-| tarpit | `{"mode": "tarpit", "seconds": 86400}` | 14 | 14/14 | collecting data | collecting data | collecting data | lab |
+| ban_24h | `{"mode": "ban", "seconds": 86400}` | 14 | 14/14 | Flagsmith returned null. | Flagsmith returned null. | Flagsmith returned null. | lab |
+| tarpit | `{"mode": "tarpit", "seconds": 86400}` | 14 | 14/14 | Flagsmith returned null. | Flagsmith returned null. | Flagsmith returned null. | lab |
 
 #### Main experiment (unit: one IP)
 
-Flag `bantime_ssh_offender_policy`, experiment "bantime main lab run 2" (id 4), status **completed**, rolled out: variant.
+Flag `bantime_ssh_offender_policy`, experiment "bantime main lab run 2" (id 4), status **completed**, rolled out: ban_24h.
 
 | Arm | Identities | bantime_returned (share) | bantime_guesses (mean per identity) | bantime_knocks (mean per identity) |
 |---|---:|---:|---:|---:|
@@ -114,12 +114,12 @@ Flag `bantime_ssh_offender_policy_net24`, experiment "bantime net24 lab run 2" (
 
 | Metric | Arm vs control | Lift | 95% interval | Chance to win |
 |---|---|---:|---|---:|
-| bantime_returned (primary) | tarpit | collecting data | | |
-| bantime_returned (primary) | ban_24h | collecting data | | |
-| bantime_guesses (secondary) | tarpit | collecting data | | |
-| bantime_guesses (secondary) | ban_24h | collecting data | | |
-| bantime_knocks (secondary) | tarpit | collecting data | | |
-| bantime_knocks (secondary) | ban_24h | collecting data | | |
+| bantime_returned (primary) | tarpit | Flagsmith returned null. | | |
+| bantime_returned (primary) | ban_24h | Flagsmith returned null. | | |
+| bantime_guesses (secondary) | tarpit | Flagsmith returned null. | | |
+| bantime_guesses (secondary) | ban_24h | Flagsmith returned null. | | |
+| bantime_knocks (secondary) | tarpit | Flagsmith returned null. | | |
+| bantime_knocks (secondary) | ban_24h | Flagsmith returned null. | | |
 
 Count metrics (`bantime_knocks`, `bantime_guesses`) are sent at most once, so a slow Flagsmith can make them slightly low, never high; the primary `bantime_returned` (Occurrence) counts each identity once.
 

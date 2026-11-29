@@ -2,7 +2,7 @@
 
 **Data source: PLANTED positive control, lab simulation.** PLANTED: the only attackers are reactive bots built to leave for good after a long ban or a tarpit hang and to keep returning after a 10-minute ban (lab/attacker/bots.py, reactive_verdict), so this effect was put there on purpose to test detection. Scripted bots in docker on one machine; time compressed so one real hour = 10 s. These numbers show the pipeline works; they say nothing about real attackers.
 
-Every number below was copied from Flagsmith's experiment results endpoint by `bantime report`; lower is better for all three metrics. Flagsmith reports "collecting data" until each arm has 50 identities (and, for the Occurrence metric, 5 conversions).
+Every number below was copied from Flagsmith's experiment results endpoint by `bantime report`; lower is better for all three metrics. Flagsmith computes no inference (lift, interval, chance to win) until each arm has 50 identities (and, for the Occurrence metric, 5 conversions); where it computed none, the tables say "Flagsmith returned null."
 
 #### Results table (primary metric)
 
@@ -39,16 +39,16 @@ Count metrics (`bantime_knocks`, `bantime_guesses`) are sent at most once, so a 
 
 | Metric | Arm | Flagsmith sum | Host count | Host source | Diff | Within tolerance |
 |---|---|---:|---:|---|---:|---|
-| bantime_returned | ban_10m (control) | 113 | 225 | per_arm_local | -112 | **NO** |
-| bantime_returned | ban_24h | 32 | 63 | per_arm_local | -31 | **NO** |
-| bantime_returned | tarpit | 21 | 42 | per_arm_local | -21 | **NO** |
-| bantime_returned | all arms | 166 | 325 | event_delivery.by_event | -159 | **NO** |
+| bantime_returned | ban_10m (control) | 113 | 225 | per_arm_local | -112 | not comparable (each host sends its own returned for the same identity) |
+| bantime_returned | ban_24h | 32 | 63 | per_arm_local | -31 | not comparable (each host sends its own returned for the same identity) |
+| bantime_returned | tarpit | 21 | 42 | per_arm_local | -21 | not comparable (each host sends its own returned for the same identity) |
+| bantime_returned | all arms | 166 | 325 | event_delivery.by_event | -159 | not comparable (each host sends its own returned for the same identity) |
 | bantime_guesses | ban_10m (control) | 4877 | 4924 | per_arm_local | -47 | yes |
-| bantime_guesses | ban_24h | 408 | 414 | per_arm_local | -6 | **NO** |
+| bantime_guesses | ban_24h | 408 | 414 | per_arm_local | -6 | **NO**; explained: 133 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low) |
 | bantime_guesses | tarpit | 230 | 231 | per_arm_local | -1 | yes |
 | bantime_guesses | all arms | 5515 | 5515 | event_delivery.by_event | +0 | yes |
-| bantime_knocks | ban_10m (control) | 4788 | 4843 | per_arm_local | -55 | **NO** |
-| bantime_knocks | ban_24h | 1371 | 1387 | per_arm_local | -16 | **NO** |
+| bantime_knocks | ban_10m (control) | 4788 | 4843 | per_arm_local | -55 | **NO**; explained: 133 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low) |
+| bantime_knocks | ban_24h | 1371 | 1387 | per_arm_local | -16 | **NO**; explained: 133 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low) |
 | bantime_knocks | tarpit | 498 | 501 | per_arm_local | -3 | yes |
 | bantime_knocks | all arms | 6657 | 6657 | event_delivery.by_event | +0 | yes |
 
