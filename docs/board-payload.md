@@ -124,7 +124,17 @@ One row per metric and arm, plus one `"all"` row per metric:
   results were computed before the latest events arrived: compare `results_as_of` with
   `generated_epoch`).
 - `within_tolerance`: `true` when `abs(diff) <= max(absolute, relative * host_sent)` with the
-  stated tolerance, `false` beyond it, `null` when unknown.
+  stated tolerance, `false` beyond it, `null` when unknown or not comparable.
+- `comparable`: **Added.** `false` for the Occurrence metric (`bantime_returned`) when more than
+  one host reports the flag: Flagsmith counts each converting identity once, while every host
+  sends its own `returned` for an identity that came back to it, so `host_sent` can exceed
+  `flagsmith_sum` without any loss. `within_tolerance` is then `null`. `true` otherwise.
+- `explanation`: **Added**, per-arm rows only. A string when the row is `false` and Flagsmith is
+  low by no more than the matching hosts' `event_delivery.dropped_uncertain` (batches the
+  at-most-once sender gave up on without a confirmed answer; it never re-sends them, so
+  Flagsmith can only be low): `"explained: N events dropped by the at-most-once sender (never
+  sent twice, so Flagsmith can only be low)"`, N being that dropped count. `within_tolerance`
+  stays `false`, because those events are lost. `null` otherwise.
 
 Expected, harmless differences: Flagsmith drops quarantined identities (`excluded_identities`)
 and computes results on a schedule, while host counters are read live.

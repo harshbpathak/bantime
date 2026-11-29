@@ -85,6 +85,27 @@ def test_occurrence_with_two_hosts_on_one_flag_is_not_comparable():
     assert all(r["comparable"] is True for r in _rows(one, "bantime_returned").values())
 
 
+def test_per_arm_no_within_dropped_uncertain_is_explained_but_stays_no():
+    """Lab run 12: per_arm_local counts events when they are queued; the at-most-once sender
+    dropped some batches without a confirmed answer, and none reached Flagsmith. The row stays
+    NO (the events are lost) and says why."""
+    hosts = _hosts()
+    knocks = _rows(results.annotate(_shaped(), hosts, "lab")["experiments"]["main"], "bantime_knocks")
+    assert knocks["ban_24h"]["diff"] == 50 and knocks["ban_24h"]["within_tolerance"] is False
+    assert knocks["ban_24h"]["explanation"] is None        # Flagsmith high: never explained by drops
+    hosts[0]["per_arm_local"]["tarpit"]["knocks"] = 80     # Flagsmith now 30 below the host count
+    hosts[0]["event_delivery"]["dropped_uncertain"] = 30
+    exp = results.annotate(_shaped(), hosts, "lab")["experiments"]["main"]
+    t = _rows(exp, "bantime_knocks")["tarpit"]
+    assert t["diff"] == -30 and t["within_tolerance"] is False
+    assert t["explanation"] == ("explained: 30 events dropped by the at-most-once sender "
+                                "(never sent twice, so Flagsmith can only be low)")
+    assert "**NO**; explained: 30 events dropped" in "\n".join(report.reconciliation_markdown(exp))
+    hosts[0]["event_delivery"]["dropped_uncertain"] = 29   # a gap larger than the drops stays unexplained
+    t = _rows(results.annotate(_shaped(), hosts, "lab")["experiments"]["main"], "bantime_knocks")["tarpit"]
+    assert t["within_tolerance"] is False and t["explanation"] is None
+
+
 def test_tolerance_rule():
     assert results._within(2, 10, True) is True
     assert results._within(3, 10, True) is False

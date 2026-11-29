@@ -211,6 +211,25 @@ def _row(metric: str, event: str, arm: str, basis: str, fs: float | None, host: 
             "within_tolerance": _within(diff, host, complete) if comparable else None}
 
 
+def _dropped_uncertain(hosts: list[dict]) -> int | None:
+    """Events the hosts' at-most-once sender gave up on (event_delivery.dropped_uncertain), or
+    None when no host reports it."""
+    vals = [(h.get("event_delivery") or {}).get("dropped_uncertain") for h in hosts]
+    vals = [int(v) for v in vals if isinstance(v, (int, float))]
+    return sum(vals) if vals else None
+
+
+def _explain(row: dict, dropped: int | None) -> str | None:
+    """A per-arm NO where Flagsmith is low by no more than the events the hosts dropped. The
+    verdict stays NO (those events are lost); this only says where they went."""
+    if row["within_tolerance"] is not False or row["diff"] is None or row["diff"] >= 0 or not dropped:
+        return None
+    if -row["diff"] > dropped:
+        return None
+    return (f"explained: {dropped} events dropped by the at-most-once sender "
+            "(never sent twice, so Flagsmith can only be low)")
+
+
 def reconcile(exp: dict, hosts: list[dict]) -> list[dict]:
     """Flagsmith's event sums beside the host-side counts, per metric and arm, plus one row per
     metric across arms from the hosts' delivery counters. Subtraction only.
@@ -239,11 +258,14 @@ def reconcile(exp: dict, hosts: list[dict]) -> list[dict]:
                 arm = v if v in fs_arms else HOST_ARM_ALIASES.get(v, v)
                 host_arms[arm] = host_arms.get(arm, 0) + int((counts or {}).get(field) or 0)
         arms = sorted(set(fs_arms) | set(host_arms), key=lambda v: (v != "control", v))
+        dropped = _dropped_uncertain(mine)
         for v in arms:
             host = host_arms.get(v, 0) if per_arm_hosts else None
-            rows.append(_row(m["name"], event, v, "per_arm", fs_arms.get(v), host,
-                             "per_arm_local" if per_arm_hosts else None, per_arm_hosts, complete,
-                             comparable=not (occurrence and per_arm_hosts > 1)))
+            row = _row(m["name"], event, v, "per_arm", fs_arms.get(v), host,
+                       "per_arm_local" if per_arm_hosts else None, per_arm_hosts, complete,
+                       comparable=not (occurrence and per_arm_hosts > 1))
+            row["explanation"] = _explain(row, dropped)
+            rows.append(row)
         total, sources, n = 0, set(), 0
         for h in mine:
             ed = h.get("event_delivery")
