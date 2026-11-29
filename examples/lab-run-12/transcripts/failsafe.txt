@@ -1,0 +1,17 @@
+# LAB SIMULATION, lab run 12 (Flagsmith experiments "... lab run 2"), captured 2026-11-29 on Windows 11 + Docker Desktop. Terminal output as printed; no keys were in it.
+$ uv run python lab/run.py failsafe
+
+fail-safe: Flagsmith unreachable -> stock ban, nobody enrolled
+ok    decision: fallback ban 600.0s enrolled=False
+ok    172.29.250.9 is in the ban set (stock ban applied with nft alone)
+
+fail-safe: trusted network (172.29.0.50, the operator) never banned or enrolled
+ok    edge-1: operator absent from ban/tarpit sets and fail2ban's banned list; trusted knocks ignored: 0
+ok    edge-2: operator absent from ban/tarpit sets and fail2ban's banned list; trusted knocks ignored: 0
+ok    edge-aa: operator absent from ban/tarpit sets and fail2ban's banned list; trusted knocks ignored: 0
+ok    edge-net: operator absent from ban/tarpit sets and fail2ban's banned list; trusted knocks ignored: 0
+
+fail-safe: tarpit cannot exhaust the host
+{"opened": 24, "held": 16, "cut": 8, "per_source_cap": 16}
+ok    one source opened 24 connections: 16 held (cap 16), 8 cut at once
+[exit 0]

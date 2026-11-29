@@ -1,0 +1,19 @@
+# LAB SIMULATION, lab run 12 (Flagsmith experiments "... lab run 2"), captured 2026-11-29 on Windows 11 + Docker Desktop. Terminal output as printed; no keys were in it.
+$ uv run python lab/run.py killswitch on
+warn  kill switch ON: hosts return to the stock ban within one poll interval
+[exit 0]
+$ # 20 s later, edge-1's status endpoint:
+{"killswitch": {"on": true, "checked_at_age": 4.6, "error": null, "stale_seconds": null}}
+
+$ uv run python lab/run.py killswitch status
+ON
+[exit 0]
+
+$ uv run python lab/run.py killswitch off
+ok    kill switch OFF: experiment resumes on every host
+[exit 0]
+
+$ uv run python lab/run.py killswitch status
+off
+[exit 0]
+

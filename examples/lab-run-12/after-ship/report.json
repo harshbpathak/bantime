@@ -1,0 +1,1806 @@
+{
+  "source": "flagsmith",
+  "fetched_at_epoch": 1795960241,
+  "experiments": {
+    "main": {
+      "key": "main",
+      "title": "Main experiment (unit: one IP)",
+      "flag": "bantime_ssh_offender_policy",
+      "experiment_id": 4,
+      "name": "bantime main lab run 2",
+      "status": "completed",
+      "started_at": "2026-11-29T12:49:21.107844Z",
+      "ended_at": "2026-11-29T13:41:02.749954Z",
+      "rollout_decision": "variant",
+      "rollout_variant": 1,
+      "arm_labels": {
+        "control": "ban_10m (control)",
+        "ban_24h": "ban_24h",
+        "tarpit": "tarpit"
+      },
+      "results_as_of": "2026-11-29T13:41:02.749954Z",
+      "results_is_final": true,
+      "results_last_error_at": null,
+      "exposures_as_of": "2026-11-29T13:41:02.749954Z",
+      "excluded_identities": 0,
+      "exposures_timeseries": [
+        {
+          "bucket": "2026-11-29T12:00:00+00:00",
+          "new_identities": {
+            "tarpit": 67,
+            "ban_24h": 68,
+            "control": 68
+          }
+        },
+        {
+          "bucket": "2026-11-29T13:00:00+00:00",
+          "new_identities": {
+            "tarpit": 29,
+            "ban_24h": 25,
+            "control": 32
+          }
+        }
+      ],
+      "identities": {
+        "tarpit": 96,
+        "ban_24h": 93,
+        "control": 100
+      },
+      "srm_p_value": null,
+      "metrics": [
+        {
+          "metric_id": 1,
+          "name": "bantime_returned",
+          "role": "primary",
+          "aggregation": "occurrence",
+          "direction": "down",
+          "expected_direction": "decrease",
+          "variants": {
+            "tarpit": {
+              "n": 96,
+              "sum": 63.0,
+              "mean": 0.65625
+            },
+            "ban_24h": {
+              "n": 93,
+              "sum": 58.0,
+              "mean": 0.6236559139784946
+            },
+            "control": {
+              "n": 100,
+              "sum": 65.0,
+              "mean": 0.65
+            }
+          },
+          "inference": {
+            "tarpit": {
+              "lift": 0.009615384615384581,
+              "ci_low": -0.19747809692171744,
+              "ci_high": 0.2167088661524866,
+              "chance_to_win": 0.4637457186119798,
+              "verdict": "computed"
+            },
+            "ban_24h": {
+              "lift": -0.0405293631100083,
+              "ci_low": -0.24651564348386631,
+              "ci_high": 0.16545691726384973,
+              "chance_to_win": 0.6501175257001856,
+              "verdict": "computed"
+            }
+          },
+          "conversions_timeseries": [
+            {
+              "bucket": "2026-11-29T12:00:00+00:00",
+              "converted_identities": {
+                "tarpit": 30,
+                "ban_24h": 31,
+                "control": 34
+              }
+            },
+            {
+              "bucket": "2026-11-29T13:00:00+00:00",
+              "converted_identities": {
+                "tarpit": 33,
+                "ban_24h": 27,
+                "control": 31
+              }
+            }
+          ]
+        },
+        {
+          "metric_id": 3,
+          "name": "bantime_guesses",
+          "role": "secondary",
+          "aggregation": "count",
+          "direction": "down",
+          "expected_direction": "decrease",
+          "variants": {
+            "tarpit": {
+              "n": 96,
+              "sum": 487.0,
+              "mean": 5.072916666666667
+            },
+            "ban_24h": {
+              "n": 93,
+              "sum": 436.0,
+              "mean": 4.688172043010753
+            },
+            "control": {
+              "n": 100,
+              "sum": 1976.0,
+              "mean": 19.76
+            }
+          },
+          "inference": {
+            "tarpit": {
+              "lift": -0.7432734480431848,
+              "ci_low": -0.7939127397787644,
+              "ci_high": -0.6926341563076053,
+              "chance_to_win": 1.0,
+              "verdict": "computed"
+            },
+            "ban_24h": {
+              "lift": -0.7627443298071482,
+              "ci_low": -0.8108129395662597,
+              "ci_high": -0.7146757200480368,
+              "chance_to_win": 1.0,
+              "verdict": "computed"
+            }
+          },
+          "conversions_timeseries": null
+        },
+        {
+          "metric_id": 2,
+          "name": "bantime_knocks",
+          "role": "secondary",
+          "aggregation": "count",
+          "direction": "down",
+          "expected_direction": "decrease",
+          "variants": {
+            "tarpit": {
+              "n": 96,
+              "sum": 861.0,
+              "mean": 8.96875
+            },
+            "ban_24h": {
+              "n": 93,
+              "sum": 765.0,
+              "mean": 8.225806451612904
+            },
+            "control": {
+              "n": 100,
+              "sum": 1922.0,
+              "mean": 19.22
+            }
+          },
+          "inference": {
+            "tarpit": {
+              "lift": -0.5333636836628511,
+              "ci_low": -0.6195863329763537,
+              "ci_high": -0.4471410343493486,
+              "chance_to_win": 1.0,
+              "verdict": "computed"
+            },
+            "ban_24h": {
+              "lift": -0.5720183948172266,
+              "ci_low": -0.6542615515726554,
+              "ci_high": -0.4897752380617978,
+              "chance_to_win": 1.0,
+              "verdict": "computed"
+            }
+          },
+          "conversions_timeseries": null
+        }
+      ],
+      "provenance": "lab",
+      "arm_policies": {
+        "control": "{\"mode\": \"ban\", \"seconds\": 600}",
+        "ban_24h": "{\"mode\": \"ban\", \"seconds\": 86400}",
+        "tarpit": "{\"mode\": \"tarpit\", \"seconds\": 86400}"
+      },
+      "reconciliation": [
+        {
+          "metric": "bantime_returned",
+          "event": "returned",
+          "arm": "control",
+          "basis": "per_arm",
+          "flagsmith_sum": 65.0,
+          "host_sent": 124,
+          "host_source": "per_arm_local",
+          "hosts_reporting": 2,
+          "host_complete": true,
+          "comparable": false,
+          "diff": -59.0,
+          "within_tolerance": null,
+          "explanation": null
+        },
+        {
+          "metric": "bantime_returned",
+          "event": "returned",
+          "arm": "ban_24h",
+          "basis": "per_arm",
+          "flagsmith_sum": 58.0,
+          "host_sent": 112,
+          "host_source": "per_arm_local",
+          "hosts_reporting": 2,
+          "host_complete": true,
+          "comparable": false,
+          "diff": -54.0,
+          "within_tolerance": null,
+          "explanation": null
+        },
+        {
+          "metric": "bantime_returned",
+          "event": "returned",
+          "arm": "tarpit",
+          "basis": "per_arm",
+          "flagsmith_sum": 63.0,
+          "host_sent": 124,
+          "host_source": "per_arm_local",
+          "hosts_reporting": 2,
+          "host_complete": true,
+          "comparable": false,
+          "diff": -61.0,
+          "within_tolerance": null,
+          "explanation": null
+        },
+        {
+          "metric": "bantime_returned",
+          "event": "returned",
+          "arm": "all",
+          "basis": "all_arms",
+          "flagsmith_sum": 186.0,
+          "host_sent": 351,
+          "host_source": "event_delivery.by_event",
+          "hosts_reporting": 2,
+          "host_complete": true,
+          "comparable": false,
+          "diff": -165.0,
+          "within_tolerance": null
+        },
+        {
+          "metric": "bantime_guesses",
+          "event": "guess",
+          "arm": "control",
+          "basis": "per_arm",
+          "flagsmith_sum": 1976.0,
+          "host_sent": 2050,
+          "host_source": "per_arm_local",
+          "hosts_reporting": 2,
+          "host_complete": true,
+          "comparable": true,
+          "diff": -74.0,
+          "within_tolerance": false,
+          "explanation": "explained: 215 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low)"
+        },
+        {
+          "metric": "bantime_guesses",
+          "event": "guess",
+          "arm": "ban_24h",
+          "basis": "per_arm",
+          "flagsmith_sum": 436.0,
+          "host_sent": 452,
+          "host_source": "per_arm_local",
+          "hosts_reporting": 2,
+          "host_complete": true,
+          "comparable": true,
+          "diff": -16.0,
+          "within_tolerance": false,
+          "explanation": "explained: 215 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low)"
+        },
+        {
+          "metric": "bantime_guesses",
+          "event": "guess",
+          "arm": "tarpit",
+          "basis": "per_arm",
+          "flagsmith_sum": 487.0,
+          "host_sent": 498,
+          "host_source": "per_arm_local",
+          "hosts_reporting": 2,
+          "host_complete": true,
+          "comparable": true,
+          "diff": -11.0,
+          "within_tolerance": false,
+          "explanation": "explained: 215 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low)"
+        },
+        {
+          "metric": "bantime_guesses",
+          "event": "guess",
+          "arm": "all",
+          "basis": "all_arms",
+          "flagsmith_sum": 2899.0,
+          "host_sent": 2899,
+          "host_source": "event_delivery.by_event",
+          "hosts_reporting": 2,
+          "host_complete": true,
+          "comparable": true,
+          "diff": 0.0,
+          "within_tolerance": true
+        },
+        {
+          "metric": "bantime_knocks",
+          "event": "knock",
+          "arm": "control",
+          "basis": "per_arm",
+          "flagsmith_sum": 1922.0,
+          "host_sent": 1981,
+          "host_source": "per_arm_local",
+          "hosts_reporting": 2,
+          "host_complete": true,
+          "comparable": true,
+          "diff": -59.0,
+          "within_tolerance": false,
+          "explanation": "explained: 215 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low)"
+        },
+        {
+          "metric": "bantime_knocks",
+          "event": "knock",
+          "arm": "ban_24h",
+          "basis": "per_arm",
+          "flagsmith_sum": 765.0,
+          "host_sent": 797,
+          "host_source": "per_arm_local",
+          "hosts_reporting": 2,
+          "host_complete": true,
+          "comparable": true,
+          "diff": -32.0,
+          "within_tolerance": false,
+          "explanation": "explained: 215 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low)"
+        },
+        {
+          "metric": "bantime_knocks",
+          "event": "knock",
+          "arm": "tarpit",
+          "basis": "per_arm",
+          "flagsmith_sum": 861.0,
+          "host_sent": 875,
+          "host_source": "per_arm_local",
+          "hosts_reporting": 2,
+          "host_complete": true,
+          "comparable": true,
+          "diff": -14.0,
+          "within_tolerance": false,
+          "explanation": "explained: 215 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low)"
+        },
+        {
+          "metric": "bantime_knocks",
+          "event": "knock",
+          "arm": "all",
+          "basis": "all_arms",
+          "flagsmith_sum": 3548.0,
+          "host_sent": 3548,
+          "host_source": "event_delivery.by_event",
+          "hosts_reporting": 2,
+          "host_complete": true,
+          "comparable": true,
+          "diff": 0.0,
+          "within_tolerance": true
+        }
+      ],
+      "reconciliation_tolerance": {
+        "absolute": 2,
+        "relative": 0.01,
+        "rule": "abs(diff) <= max(absolute, relative * host_sent)"
+      }
+    },
+    "aa": {
+      "key": "aa",
+      "title": "A/A run (two identical 10-minute bans)",
+      "flag": "bantime_ssh_offender_policy_aa",
+      "experiment_id": 5,
+      "name": "bantime aa lab run 2",
+      "status": "running",
+      "started_at": "2026-11-29T12:49:22.034792Z",
+      "ended_at": null,
+      "rollout_decision": null,
+      "rollout_variant": null,
+      "arm_labels": {
+        "control": "ban_10m (A, control)",
+        "ban_10m_b": "ban_10m (B)"
+      },
+      "results_as_of": "2026-11-29T13:48:38.890491Z",
+      "results_is_final": false,
+      "results_last_error_at": null,
+      "exposures_as_of": "2026-11-29T13:48:38.614354Z",
+      "excluded_identities": 0,
+      "exposures_timeseries": [
+        {
+          "bucket": "2026-11-29T12:00:00+00:00",
+          "new_identities": {
+            "control": 59,
+            "ban_10m_b": 57
+          }
+        },
+        {
+          "bucket": "2026-11-29T13:00:00+00:00",
+          "new_identities": {
+            "control": 41,
+            "ban_10m_b": 49
+          }
+        }
+      ],
+      "identities": {
+        "control": 100,
+        "ban_10m_b": 106
+      },
+      "srm_p_value": null,
+      "metrics": [
+        {
+          "metric_id": 1,
+          "name": "bantime_returned",
+          "role": "primary",
+          "aggregation": "occurrence",
+          "direction": "down",
+          "expected_direction": "decrease",
+          "variants": {
+            "control": {
+              "n": 100,
+              "sum": 91.0,
+              "mean": 0.91
+            },
+            "ban_10m_b": {
+              "n": 106,
+              "sum": 90.0,
+              "mean": 0.8490566037735849
+            }
+          },
+          "inference": {
+            "ban_10m_b": {
+              "lift": -0.06697076508397262,
+              "ci_low": -0.16185428058842488,
+              "ci_high": 0.027912750420479623,
+              "chance_to_win": 0.9167263429143261,
+              "verdict": "computed"
+            }
+          },
+          "conversions_timeseries": [
+            {
+              "bucket": "2026-11-29T12:00:00+00:00",
+              "converted_identities": {
+                "control": 46,
+                "ban_10m_b": 46
+              }
+            },
+            {
+              "bucket": "2026-11-29T13:00:00+00:00",
+              "converted_identities": {
+                "control": 45,
+                "ban_10m_b": 44
+              }
+            }
+          ]
+        },
+        {
+          "metric_id": 3,
+          "name": "bantime_guesses",
+          "role": "secondary",
+          "aggregation": "count",
+          "direction": "down",
+          "expected_direction": "decrease",
+          "variants": {
+            "control": {
+              "n": 100,
+              "sum": 1455.0,
+              "mean": 14.55
+            },
+            "ban_10m_b": {
+              "n": 106,
+              "sum": 1486.0,
+              "mean": 14.018867924528301
+            }
+          },
+          "inference": {
+            "ban_10m_b": {
+              "lift": -0.03650392271283158,
+              "ci_low": -0.12901955667393084,
+              "ci_high": 0.056011711248267676,
+              "chance_to_win": 0.7803404717768003,
+              "verdict": "computed"
+            }
+          },
+          "conversions_timeseries": null
+        },
+        {
+          "metric_id": 2,
+          "name": "bantime_knocks",
+          "role": "secondary",
+          "aggregation": "count",
+          "direction": "down",
+          "expected_direction": "decrease",
+          "variants": {
+            "control": {
+              "n": 100,
+              "sum": 1421.0,
+              "mean": 14.21
+            },
+            "ban_10m_b": {
+              "n": 106,
+              "sum": 1445.0,
+              "mean": 13.632075471698114
+            }
+          },
+          "inference": {
+            "ban_10m_b": {
+              "lift": -0.04067026940899979,
+              "ci_low": -0.13358360691355506,
+              "ci_high": 0.052243068095555484,
+              "chance_to_win": 0.8045318369758827,
+              "verdict": "computed"
+            }
+          },
+          "conversions_timeseries": null
+        }
+      ],
+      "provenance": "lab",
+      "arm_policies": {
+        "control": "{\"mode\": \"ban\", \"seconds\": 600}",
+        "ban_10m_b": "{\"mode\": \"ban\", \"seconds\": 600}"
+      },
+      "reconciliation": [
+        {
+          "metric": "bantime_returned",
+          "event": "returned",
+          "arm": "control",
+          "basis": "per_arm",
+          "flagsmith_sum": 91.0,
+          "host_sent": 91,
+          "host_source": "per_arm_local",
+          "hosts_reporting": 1,
+          "host_complete": true,
+          "comparable": true,
+          "diff": 0.0,
+          "within_tolerance": true,
+          "explanation": null
+        },
+        {
+          "metric": "bantime_returned",
+          "event": "returned",
+          "arm": "ban_10m_b",
+          "basis": "per_arm",
+          "flagsmith_sum": 90.0,
+          "host_sent": 92,
+          "host_source": "per_arm_local",
+          "hosts_reporting": 1,
+          "host_complete": true,
+          "comparable": true,
+          "diff": -2.0,
+          "within_tolerance": true,
+          "explanation": null
+        },
+        {
+          "metric": "bantime_returned",
+          "event": "returned",
+          "arm": "all",
+          "basis": "all_arms",
+          "flagsmith_sum": 181.0,
+          "host_sent": 181,
+          "host_source": "event_delivery.by_event",
+          "hosts_reporting": 1,
+          "host_complete": true,
+          "comparable": true,
+          "diff": 0.0,
+          "within_tolerance": true
+        },
+        {
+          "metric": "bantime_guesses",
+          "event": "guess",
+          "arm": "control",
+          "basis": "per_arm",
+          "flagsmith_sum": 1455.0,
+          "host_sent": 1485,
+          "host_source": "per_arm_local",
+          "hosts_reporting": 1,
+          "host_complete": true,
+          "comparable": true,
+          "diff": -30.0,
+          "within_tolerance": false,
+          "explanation": "explained: 141 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low)"
+        },
+        {
+          "metric": "bantime_guesses",
+          "event": "guess",
+          "arm": "ban_10m_b",
+          "basis": "per_arm",
+          "flagsmith_sum": 1486.0,
+          "host_sent": 1526,
+          "host_source": "per_arm_local",
+          "hosts_reporting": 1,
+          "host_complete": true,
+          "comparable": true,
+          "diff": -40.0,
+          "within_tolerance": false,
+          "explanation": "explained: 141 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low)"
+        },
+        {
+          "metric": "bantime_guesses",
+          "event": "guess",
+          "arm": "all",
+          "basis": "all_arms",
+          "flagsmith_sum": 2941.0,
+          "host_sent": 2941,
+          "host_source": "event_delivery.by_event",
+          "hosts_reporting": 1,
+          "host_complete": true,
+          "comparable": true,
+          "diff": 0.0,
+          "within_tolerance": true
+        },
+        {
+          "metric": "bantime_knocks",
+          "event": "knock",
+          "arm": "control",
+          "basis": "per_arm",
+          "flagsmith_sum": 1421.0,
+          "host_sent": 1454,
+          "host_source": "per_arm_local",
+          "hosts_reporting": 1,
+          "host_complete": true,
+          "comparable": true,
+          "diff": -33.0,
+          "within_tolerance": false,
+          "explanation": "explained: 141 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low)"
+        },
+        {
+          "metric": "bantime_knocks",
+          "event": "knock",
+          "arm": "ban_10m_b",
+          "basis": "per_arm",
+          "flagsmith_sum": 1445.0,
+          "host_sent": 1481,
+          "host_source": "per_arm_local",
+          "hosts_reporting": 1,
+          "host_complete": true,
+          "comparable": true,
+          "diff": -36.0,
+          "within_tolerance": false,
+          "explanation": "explained: 141 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low)"
+        },
+        {
+          "metric": "bantime_knocks",
+          "event": "knock",
+          "arm": "all",
+          "basis": "all_arms",
+          "flagsmith_sum": 2866.0,
+          "host_sent": 2866,
+          "host_source": "event_delivery.by_event",
+          "hosts_reporting": 1,
+          "host_complete": true,
+          "comparable": true,
+          "diff": 0.0,
+          "within_tolerance": true
+        }
+      ],
+      "reconciliation_tolerance": {
+        "absolute": 2,
+        "relative": 0.01,
+        "rule": "abs(diff) <= max(absolute, relative * host_sent)"
+      }
+    },
+    "net24": {
+      "key": "net24",
+      "title": "Independence check (unit: one /24)",
+      "flag": "bantime_ssh_offender_policy_net24",
+      "experiment_id": 6,
+      "name": "bantime net24 lab run 2",
+      "status": "running",
+      "started_at": "2026-11-29T12:49:23.147543Z",
+      "ended_at": null,
+      "rollout_decision": null,
+      "rollout_variant": null,
+      "arm_labels": {
+        "control": "ban_10m (control)",
+        "ban_24h": "ban_24h",
+        "tarpit": "tarpit"
+      },
+      "results_as_of": "2026-11-29T13:48:41.563211Z",
+      "results_is_final": false,
+      "results_last_error_at": null,
+      "exposures_as_of": "2026-11-29T13:48:41.270834Z",
+      "excluded_identities": 0,
+      "exposures_timeseries": [
+        {
+          "bucket": "2026-11-29T12:00:00+00:00",
+          "new_identities": {
+            "tarpit": 14,
+            "ban_24h": 14,
+            "control": 13
+          }
+        }
+      ],
+      "identities": {
+        "tarpit": 14,
+        "ban_24h": 14,
+        "control": 13
+      },
+      "srm_p_value": null,
+      "metrics": [
+        {
+          "metric_id": 1,
+          "name": "bantime_returned",
+          "role": "primary",
+          "aggregation": "occurrence",
+          "direction": "down",
+          "expected_direction": "decrease",
+          "variants": {
+            "tarpit": {
+              "n": 14,
+              "sum": 14.0,
+              "mean": 1.0
+            },
+            "ban_24h": {
+              "n": 14,
+              "sum": 14.0,
+              "mean": 1.0
+            },
+            "control": {
+              "n": 13,
+              "sum": 13.0,
+              "mean": 1.0
+            }
+          },
+          "inference": {
+            "tarpit": null,
+            "ban_24h": null
+          },
+          "conversions_timeseries": [
+            {
+              "bucket": "2026-11-29T12:00:00+00:00",
+              "converted_identities": {
+                "tarpit": 11,
+                "ban_24h": 12,
+                "control": 12
+              }
+            },
+            {
+              "bucket": "2026-11-29T13:00:00+00:00",
+              "converted_identities": {
+                "tarpit": 3,
+                "ban_24h": 2,
+                "control": 1
+              }
+            }
+          ]
+        },
+        {
+          "metric_id": 3,
+          "name": "bantime_guesses",
+          "role": "secondary",
+          "aggregation": "count",
+          "direction": "down",
+          "expected_direction": "decrease",
+          "variants": {
+            "tarpit": {
+              "n": 14,
+              "sum": 433.0,
+              "mean": 30.928571428571427
+            },
+            "ban_24h": {
+              "n": 14,
+              "sum": 439.0,
+              "mean": 31.357142857142858
+            },
+            "control": {
+              "n": 13,
+              "sum": 1048.0,
+              "mean": 80.61538461538461
+            }
+          },
+          "inference": {
+            "tarpit": null,
+            "ban_24h": null
+          },
+          "conversions_timeseries": null
+        },
+        {
+          "metric_id": 2,
+          "name": "bantime_knocks",
+          "role": "secondary",
+          "aggregation": "count",
+          "direction": "down",
+          "expected_direction": "decrease",
+          "variants": {
+            "tarpit": {
+              "n": 14,
+              "sum": 632.0,
+              "mean": 45.142857142857146
+            },
+            "ban_24h": {
+              "n": 14,
+              "sum": 629.0,
+              "mean": 44.92857142857143
+            },
+            "control": {
+              "n": 13,
+              "sum": 1037.0,
+              "mean": 79.76923076923077
+            }
+          },
+          "inference": {
+            "tarpit": null,
+            "ban_24h": null
+          },
+          "conversions_timeseries": null
+        }
+      ],
+      "provenance": "lab",
+      "arm_policies": {
+        "control": "{\"mode\": \"ban\", \"seconds\": 600}",
+        "ban_24h": "{\"mode\": \"ban\", \"seconds\": 86400}",
+        "tarpit": "{\"mode\": \"tarpit\", \"seconds\": 86400}"
+      },
+      "reconciliation": [
+        {
+          "metric": "bantime_returned",
+          "event": "returned",
+          "arm": "control",
+          "basis": "per_arm",
+          "flagsmith_sum": 13.0,
+          "host_sent": 13,
+          "host_source": "per_arm_local",
+          "hosts_reporting": 1,
+          "host_complete": true,
+          "comparable": true,
+          "diff": 0.0,
+          "within_tolerance": true,
+          "explanation": null
+        },
+        {
+          "metric": "bantime_returned",
+          "event": "returned",
+          "arm": "ban_24h",
+          "basis": "per_arm",
+          "flagsmith_sum": 14.0,
+          "host_sent": 14,
+          "host_source": "per_arm_local",
+          "hosts_reporting": 1,
+          "host_complete": true,
+          "comparable": true,
+          "diff": 0.0,
+          "within_tolerance": true,
+          "explanation": null
+        },
+        {
+          "metric": "bantime_returned",
+          "event": "returned",
+          "arm": "tarpit",
+          "basis": "per_arm",
+          "flagsmith_sum": 14.0,
+          "host_sent": 14,
+          "host_source": "per_arm_local",
+          "hosts_reporting": 1,
+          "host_complete": true,
+          "comparable": true,
+          "diff": 0.0,
+          "within_tolerance": true,
+          "explanation": null
+        },
+        {
+          "metric": "bantime_returned",
+          "event": "returned",
+          "arm": "all",
+          "basis": "all_arms",
+          "flagsmith_sum": 41.0,
+          "host_sent": 41,
+          "host_source": "event_delivery.by_event",
+          "hosts_reporting": 1,
+          "host_complete": true,
+          "comparable": true,
+          "diff": 0.0,
+          "within_tolerance": true
+        },
+        {
+          "metric": "bantime_guesses",
+          "event": "guess",
+          "arm": "control",
+          "basis": "per_arm",
+          "flagsmith_sum": 1048.0,
+          "host_sent": 1057,
+          "host_source": "per_arm_local",
+          "hosts_reporting": 1,
+          "host_complete": true,
+          "comparable": true,
+          "diff": -9.0,
+          "within_tolerance": true,
+          "explanation": null
+        },
+        {
+          "metric": "bantime_guesses",
+          "event": "guess",
+          "arm": "ban_24h",
+          "basis": "per_arm",
+          "flagsmith_sum": 439.0,
+          "host_sent": 443,
+          "host_source": "per_arm_local",
+          "hosts_reporting": 1,
+          "host_complete": true,
+          "comparable": true,
+          "diff": -4.0,
+          "within_tolerance": true,
+          "explanation": null
+        },
+        {
+          "metric": "bantime_guesses",
+          "event": "guess",
+          "arm": "tarpit",
+          "basis": "per_arm",
+          "flagsmith_sum": 433.0,
+          "host_sent": 434,
+          "host_source": "per_arm_local",
+          "hosts_reporting": 1,
+          "host_complete": true,
+          "comparable": true,
+          "diff": -1.0,
+          "within_tolerance": true,
+          "explanation": null
+        },
+        {
+          "metric": "bantime_guesses",
+          "event": "guess",
+          "arm": "all",
+          "basis": "all_arms",
+          "flagsmith_sum": 1920.0,
+          "host_sent": 1920,
+          "host_source": "event_delivery.by_event",
+          "hosts_reporting": 1,
+          "host_complete": true,
+          "comparable": true,
+          "diff": 0.0,
+          "within_tolerance": true
+        },
+        {
+          "metric": "bantime_knocks",
+          "event": "knock",
+          "arm": "control",
+          "basis": "per_arm",
+          "flagsmith_sum": 1037.0,
+          "host_sent": 1049,
+          "host_source": "per_arm_local",
+          "hosts_reporting": 1,
+          "host_complete": true,
+          "comparable": true,
+          "diff": -12.0,
+          "within_tolerance": false,
+          "explanation": "explained: 32 events dropped by the at-most-once sender (never sent twice, so Flagsmith can only be low)"
+        },
+        {
+          "metric": "bantime_knocks",
+          "event": "knock",
+          "arm": "ban_24h",
+          "basis": "per_arm",
+          "flagsmith_sum": 629.0,
+          "host_sent": 633,
+          "host_source": "per_arm_local",
+          "hosts_reporting": 1,
+          "host_complete": true,
+          "comparable": true,
+          "diff": -4.0,
+          "within_tolerance": true,
+          "explanation": null
+        },
+        {
+          "metric": "bantime_knocks",
+          "event": "knock",
+          "arm": "tarpit",
+          "basis": "per_arm",
+          "flagsmith_sum": 632.0,
+          "host_sent": 634,
+          "host_source": "per_arm_local",
+          "hosts_reporting": 1,
+          "host_complete": true,
+          "comparable": true,
+          "diff": -2.0,
+          "within_tolerance": true,
+          "explanation": null
+        },
+        {
+          "metric": "bantime_knocks",
+          "event": "knock",
+          "arm": "all",
+          "basis": "all_arms",
+          "flagsmith_sum": 2298.0,
+          "host_sent": 2298,
+          "host_source": "event_delivery.by_event",
+          "hosts_reporting": 1,
+          "host_complete": true,
+          "comparable": true,
+          "diff": 0.0,
+          "within_tolerance": true
+        }
+      ],
+      "reconciliation_tolerance": {
+        "absolute": 2,
+        "relative": 0.01,
+        "rule": "abs(diff) <= max(absolute, relative * host_sent)"
+      }
+    }
+  },
+  "refresh": {
+    "main": {
+      "exposures": "HTTP 400: {'detail': 'Exposures are final for this completed experiment.'}",
+      "results": "HTTP 400: {'detail': 'Results are final for this completed experiment.'}",
+      "exposures_as_of_moved": false,
+      "results_as_of_moved": false
+    },
+    "aa": {
+      "exposures": "HTTP 429: {'detail': 'A refresh was requested recently. Try again later. Expected available in 174 seconds.'}",
+      "results": "HTTP 429: {'detail': 'A refresh was requested recently. Try again later. Expected available in 174 seconds.'}",
+      "exposures_as_of_moved": false,
+      "results_as_of_moved": false
+    },
+    "net24": {
+      "exposures": "HTTP 429: {'detail': 'A refresh was requested recently. Try again later. Expected available in 175 seconds.'}",
+      "results": "HTTP 429: {'detail': 'A refresh was requested recently. Try again later. Expected available in 175 seconds.'}",
+      "exposures_as_of_moved": false,
+      "results_as_of_moved": false
+    }
+  },
+  "data_source": "lab simulation, lab run 12",
+  "hosts": [
+    {
+      "source": "host",
+      "version": "0.1.0",
+      "host_group": "production",
+      "flag": "bantime_ssh_offender_policy",
+      "unit": "ip",
+      "namespace": "",
+      "mode": "experiment",
+      "time_scale": 360.0,
+      "host_seconds_per_hour": 10.0,
+      "return_window_host_seconds": 240.0,
+      "tarpit": {
+        "source": "host",
+        "open_sockets": 0,
+        "peak_open_sockets": 17,
+        "accepted": 233,
+        "rejected_full": 0,
+        "rejected_per_source": 0,
+        "closed": 233,
+        "held_seconds_total": 7231.7,
+        "longest_open_seconds": 0.0,
+        "bytes_sent": 8799,
+        "max_clients": 1024,
+        "max_per_source": 16,
+        "uptime_seconds": 1123.8,
+        "listening": true
+      },
+      "uptime_seconds": 1124.4,
+      "knock_source": "nflog group 7",
+      "flagsmith_document_loaded": true,
+      "event_delivery": {
+        "queued": 3572,
+        "delivered": 3478,
+        "dropped_uncertain": 94,
+        "dropped_rejected": 0,
+        "dropped_overflow": 0,
+        "retried_batches": 0,
+        "by_event": {
+          "knock": 1828,
+          "guess": 1475,
+          "returned": 175
+        }
+      },
+      "killswitch": {
+        "on": false,
+        "checked_at_age": 4.1,
+        "error": null,
+        "stale_seconds": null
+      },
+      "counters": {
+        "knocks_seen": 4462,
+        "knocks_unexposed": 2595,
+        "knocks_trusted": 0,
+        "guesses_seen": 4016,
+        "events_sent": {
+          "knock": 1868,
+          "guess": 1527,
+          "returned": 177
+        },
+        "suppressed_killswitch": 0,
+        "replayed": 1617,
+        "send_errors": 0,
+        "pending_identities": 292
+      },
+      "per_arm_local": {
+        "ban_24h": {
+          "identities": 89,
+          "knocks": 409,
+          "guesses": 230,
+          "returned": 55
+        },
+        "control": {
+          "identities": 90,
+          "knocks": 1012,
+          "guesses": 1050,
+          "returned": 59
+        },
+        "tarpit": {
+          "identities": 93,
+          "knocks": 447,
+          "guesses": 247,
+          "returned": 63
+        }
+      },
+      "decisions": {
+        "flagsmith": 694
+      },
+      "arrivals_per_hour": [
+        16,
+        9,
+        9,
+        8,
+        10,
+        10,
+        14,
+        7,
+        10,
+        6,
+        4,
+        6,
+        5,
+        3,
+        8,
+        0,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0,
+        1,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        19,
+        10,
+        6,
+        11,
+        10,
+        12,
+        7,
+        8,
+        10,
+        7,
+        8,
+        3,
+        4,
+        4,
+        7,
+        0,
+        1,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        1
+      ],
+      "independence": {
+        "identities": 272,
+        "networks": 77,
+        "largest_network": 6,
+        "identities_sharing_a_network": 266,
+        "share_sharing": 0.9779411764705882,
+        "histogram": {
+          "1": 6,
+          "2": 39,
+          "4": 2,
+          "6": 30
+        }
+      },
+      "nft": {
+        "ban4": 20,
+        "ban6": 0,
+        "tarpit4": 29,
+        "tarpit6": 0
+      },
+      "name": "edge-1"
+    },
+    {
+      "source": "host",
+      "version": "0.1.0",
+      "host_group": "staging",
+      "flag": "bantime_ssh_offender_policy",
+      "unit": "ip",
+      "namespace": "",
+      "mode": "experiment",
+      "time_scale": 360.0,
+      "host_seconds_per_hour": 10.0,
+      "return_window_host_seconds": 240.0,
+      "tarpit": {
+        "source": "host",
+        "open_sockets": 0,
+        "peak_open_sockets": 19,
+        "accepted": 211,
+        "rejected_full": 0,
+        "rejected_per_source": 0,
+        "closed": 211,
+        "held_seconds_total": 6341.4,
+        "longest_open_seconds": 0.0,
+        "bytes_sent": 7949,
+        "max_clients": 1024,
+        "max_per_source": 16,
+        "uptime_seconds": 1123.7,
+        "listening": true
+      },
+      "uptime_seconds": 1124.1,
+      "knock_source": "nflog group 7",
+      "flagsmith_document_loaded": true,
+      "event_delivery": {
+        "queued": 3441,
+        "delivered": 3320,
+        "dropped_uncertain": 121,
+        "dropped_rejected": 0,
+        "dropped_overflow": 0,
+        "retried_batches": 0,
+        "by_event": {
+          "guess": 1424,
+          "knock": 1720,
+          "returned": 176
+        }
+      },
+      "killswitch": {
+        "on": false,
+        "checked_at_age": 3.8,
+        "error": null,
+        "stale_seconds": null
+      },
+      "counters": {
+        "knocks_seen": 4330,
+        "knocks_unexposed": 2549,
+        "knocks_trusted": 0,
+        "guesses_seen": 3919,
+        "events_sent": {
+          "knock": 1785,
+          "guess": 1473,
+          "returned": 183
+        },
+        "suppressed_killswitch": 0,
+        "replayed": 1176,
+        "send_errors": 0,
+        "pending_identities": 361
+      },
+      "per_arm_local": {
+        "ban_24h": {
+          "identities": 65,
+          "knocks": 388,
+          "guesses": 222,
+          "returned": 57
+        },
+        "control": {
+          "identities": 75,
+          "knocks": 969,
+          "guesses": 1000,
+          "returned": 65
+        },
+        "tarpit": {
+          "identities": 68,
+          "knocks": 428,
+          "guesses": 251,
+          "returned": 61
+        }
+      },
+      "decisions": {
+        "flagsmith": 614
+      },
+      "arrivals_per_hour": [
+        10,
+        9,
+        5,
+        6,
+        7,
+        10,
+        6,
+        3,
+        7,
+        6,
+        8,
+        3,
+        5,
+        5,
+        6,
+        2,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        11,
+        12,
+        3,
+        5,
+        8,
+        5,
+        8,
+        5,
+        6,
+        5,
+        8,
+        8,
+        1,
+        4,
+        9,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "independence": {
+        "identities": 208,
+        "networks": 45,
+        "largest_network": 6,
+        "identities_sharing_a_network": 202,
+        "share_sharing": 0.9711538461538461,
+        "histogram": {
+          "1": 6,
+          "2": 7,
+          "4": 2,
+          "6": 30
+        }
+      },
+      "nft": {
+        "ban4": 22,
+        "ban6": 0,
+        "tarpit4": 30,
+        "tarpit6": 0
+      },
+      "name": "edge-2"
+    },
+    {
+      "source": "host",
+      "version": "0.1.0",
+      "host_group": "production",
+      "flag": "bantime_ssh_offender_policy_aa",
+      "unit": "ip",
+      "namespace": "aa",
+      "mode": "experiment",
+      "time_scale": 360.0,
+      "host_seconds_per_hour": 10.0,
+      "return_window_host_seconds": 240.0,
+      "tarpit": {
+        "source": "host",
+        "open_sockets": 0,
+        "peak_open_sockets": 0,
+        "accepted": 0,
+        "rejected_full": 0,
+        "rejected_per_source": 0,
+        "closed": 0,
+        "held_seconds_total": 0.0,
+        "longest_open_seconds": 0.0,
+        "bytes_sent": 0,
+        "max_clients": 1024,
+        "max_per_source": 16,
+        "uptime_seconds": 1126.0,
+        "listening": true
+      },
+      "uptime_seconds": 1125.5,
+      "knock_source": "nflog group 7",
+      "flagsmith_document_loaded": true,
+      "event_delivery": {
+        "queued": 6129,
+        "delivered": 5988,
+        "dropped_uncertain": 141,
+        "dropped_rejected": 0,
+        "dropped_overflow": 0,
+        "retried_batches": 0,
+        "by_event": {
+          "knock": 2866,
+          "guess": 2941,
+          "returned": 181
+        }
+      },
+      "killswitch": {
+        "on": false,
+        "checked_at_age": 0.3,
+        "error": null,
+        "stale_seconds": null
+      },
+      "counters": {
+        "knocks_seen": 4384,
+        "knocks_unexposed": 1451,
+        "knocks_trusted": 0,
+        "guesses_seen": 4383,
+        "events_sent": {
+          "knock": 2935,
+          "guess": 3011,
+          "returned": 183
+        },
+        "suppressed_killswitch": 0,
+        "replayed": 1219,
+        "send_errors": 0,
+        "pending_identities": 199
+      },
+      "per_arm_local": {
+        "ban_10m_b": {
+          "identities": 106,
+          "knocks": 1481,
+          "guesses": 1526,
+          "returned": 92
+        },
+        "control": {
+          "identities": 100,
+          "knocks": 1454,
+          "guesses": 1485,
+          "returned": 91
+        }
+      },
+      "decisions": {
+        "flagsmith": 1090
+      },
+      "arrivals_per_hour": [
+        9,
+        9,
+        5,
+        4,
+        10,
+        7,
+        8,
+        3,
+        5,
+        9,
+        5,
+        4,
+        4,
+        5,
+        5,
+        1,
+        0,
+        2,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0,
+        2,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        14,
+        6,
+        3,
+        3,
+        10,
+        7,
+        6,
+        4,
+        7,
+        6,
+        8,
+        6,
+        2,
+        6,
+        5,
+        0,
+        1,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1
+      ],
+      "independence": {
+        "identities": 206,
+        "networks": 40,
+        "largest_network": 6,
+        "identities_sharing_a_network": 205,
+        "share_sharing": 0.9951456310679612,
+        "histogram": {
+          "1": 1,
+          "2": 5,
+          "3": 1,
+          "4": 3,
+          "6": 30
+        }
+      },
+      "nft": {
+        "ban4": 0,
+        "ban6": 0,
+        "tarpit4": 0,
+        "tarpit6": 0
+      },
+      "name": "edge-aa"
+    },
+    {
+      "source": "host",
+      "version": "0.1.0",
+      "host_group": "production",
+      "flag": "bantime_ssh_offender_policy_net24",
+      "unit": "net24",
+      "namespace": "",
+      "mode": "experiment",
+      "time_scale": 360.0,
+      "host_seconds_per_hour": 10.0,
+      "return_window_host_seconds": 240.0,
+      "tarpit": {
+        "source": "host",
+        "open_sockets": 8,
+        "peak_open_sockets": 17,
+        "accepted": 207,
+        "rejected_full": 0,
+        "rejected_per_source": 0,
+        "closed": 199,
+        "held_seconds_total": 9134.9,
+        "longest_open_seconds": 608.4,
+        "bytes_sent": 13005,
+        "max_clients": 1024,
+        "max_per_source": 16,
+        "uptime_seconds": 1123.9,
+        "listening": true
+      },
+      "uptime_seconds": 1125.2,
+      "knock_source": "nflog group 7",
+      "flagsmith_document_loaded": true,
+      "event_delivery": {
+        "queued": 4291,
+        "delivered": 4259,
+        "dropped_uncertain": 32,
+        "dropped_rejected": 0,
+        "dropped_overflow": 0,
+        "retried_batches": 0,
+        "by_event": {
+          "guess": 1920,
+          "knock": 2298,
+          "returned": 41
+        }
+      },
+      "killswitch": {
+        "on": false,
+        "checked_at_age": 4.9,
+        "error": null,
+        "stale_seconds": null
+      },
+      "counters": {
+        "knocks_seen": 2702,
+        "knocks_unexposed": 386,
+        "knocks_trusted": 0,
+        "guesses_seen": 2299,
+        "events_sent": {
+          "knock": 2316,
+          "guess": 1934,
+          "returned": 41
+        },
+        "suppressed_killswitch": 0,
+        "replayed": 393,
+        "send_errors": 0,
+        "pending_identities": 15
+      },
+      "per_arm_local": {
+        "ban_24h": {
+          "identities": 14,
+          "knocks": 633,
+          "guesses": 443,
+          "returned": 14
+        },
+        "control": {
+          "identities": 13,
+          "knocks": 1049,
+          "guesses": 1057,
+          "returned": 13
+        },
+        "tarpit": {
+          "identities": 14,
+          "knocks": 634,
+          "guesses": 434,
+          "returned": 14
+        }
+      },
+      "decisions": {
+        "flagsmith": 585
+      },
+      "arrivals_per_hour": [
+        9,
+        11,
+        2,
+        1,
+        2,
+        3,
+        2,
+        0,
+        1,
+        1,
+        2,
+        0,
+        1,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "independence": {
+        "identities": 41,
+        "networks": 41,
+        "largest_network": 1,
+        "identities_sharing_a_network": 0,
+        "share_sharing": 0.0,
+        "histogram": {
+          "1": 41
+        }
+      },
+      "nft": {
+        "ban4": 31,
+        "ban6": 0,
+        "tarpit4": 32,
+        "tarpit6": 0
+      },
+      "name": "edge-net"
+    }
+  ]
+}
