@@ -1,6 +1,6 @@
 # Bantime features
 
-Every feature in the code, grouped by area. Status labels come from the handover fact sheet
+Every feature in the code, grouped by area. Status labels come from a check of what has actually run (the "fact sheet"; "the spec" below is the original design brief, not published here)
 and mean exactly this:
 
 - VERIFIED: a test in the suite, or a command run for the fact sheet, shows it working. The test is named.
@@ -24,7 +24,7 @@ Paths are relative to `bantime/`. Module files are in `src/bantime/`.
 | fail2ban command action | fail2ban's `actionban` runs `bantime hook ban <ip>`. `actionunban` is empty: bans end through nft element timeouts. A command action, not the spec's Python action, so the package can live in a venv. | `action.d/bantime.conf` (rendered by `bantime init`) | `install.py` | VERIFIED as rendered (`test_init_renders_everything`, `bantime init --root`). Never run under a real fail2ban with a saved result. | none |
 | Decision chain | Decides in this order: trusted, fixed mode, fallback, kill switch, Flagsmith. Applies the result through nft and records the exposure and decision in local state. Prints one JSON decision line. | `bantime hook ban <ip>` | `hook.py` | VERIFIED with fakes (17 tests in `tests/test_hook.py`, e.g. `test_enrolled_offender_gets_flag_policy_and_exposure_recorded`). The real path against Flagsmith is CODE ONLY; captured in `.run/lab/wave1.log` and `demo.log` (edge-1 enrolling into all three arms). | `get_experiment_flag` (assignment plus exposure), multivariate flag |
 | Hand-off to the watcher | The hook passes the ban over the Unix socket `/run/bantime/hook.sock` (mode 0600) to the watcher, which holds a warm SDK client. If the socket is absent, the hook decides in-process with a new client and closes it. | `bantime hook ban <ip>` (`--in-process` skips the socket) | `hook.py`, `watcher.py` | CODE ONLY | same as above |
-| Local evaluation | The SDK fetches the environment document with the server-side key, refreshes it every 10 s and evaluates in-process. Remote mode is kept (`local_evaluation = false`). Field guide measurement: 0.4 ms local against 315 ms remote per call. | config `[flagsmith]` | `gateway.py`, `config.py` | VERIFIED with a fake SDK (`tests/test_gateway.py`, 23 tests, e.g. `test_server_key_selects_local_evaluation`, `test_first_document_fetch_keeps_the_short_timeout`: the first document fetch uses the short request timeout so the in-process hook is not killed by fail2ban at 60 s; later refreshes use max(30, timeout)) | server-side key (`ser.`), environment document, local evaluation |
+| Local evaluation | The SDK fetches the environment document with the server-side key, refreshes it every 10 s and evaluates in-process. Remote mode is kept (`local_evaluation = false`). | config `[flagsmith]` | `gateway.py`, `config.py` | VERIFIED with a fake SDK (`tests/test_gateway.py`, 23 tests, e.g. `test_server_key_selects_local_evaluation`, `test_first_document_fetch_keeps_the_short_timeout`: the first document fetch uses the short request timeout so the in-process hook is not killed by fail2ban at 60 s; later refreshes use max(30, timeout)) | server-side key (`ser.`), environment document, local evaluation |
 | Policy values | Parses `{"mode":"ban"|"tarpit","seconds":N}` or `{"mode":"allow"}`, 1 s to 30 days, and defines the three arms. | used by hook and ship | `policy.py` | VERIFIED (`test_policy_parse`, `test_policy_rejects_bad_values`, `test_arms_are_valid_and_control_is_fail2ban_default`, `test_human_seconds`) | JSON values on multivariate variations |
 | Value with no running experiment | A flag value served without a running experiment is applied but nobody is enrolled. | hook | `hook.py` | VERIFIED (`test_flag_value_without_running_experiment_is_applied_not_enrolled`) | flag value |
 | First-exposure trait | Sends `bt_first_<flag>` (epoch seconds) when no earlier value was read, so a host can keep another host's first exposure. In local mode no traits are read back, so each host times from its own first exposure and re-sends the trait on every ban. | hook | `hook.py`, `gateway.py` | VERIFIED for the read path (`test_first_exposure_from_other_host_is_kept`). In local mode the trait is meaningless (known bug). | identity traits |
@@ -149,24 +149,24 @@ Paths are relative to `bantime/`. Module files are in `src/bantime/`.
 |---|---|---|---|---|---|
 | Host install | Writes config, salt, nft file, fail2ban action, jail (`maxretry = 5`, `findtime = 10m`, `action = bantime`; in the lab `findtime` is scaled by `time_scale` with a 30 s floor, `LAB_FINDTIME_FLOOR`) and `fail2ban.d`, three systemd units; detects the sshd log; on a real host loads nft, enables units and restarts fail2ban. On non-POSIX it needs `--root`. | `sudo bantime init --flagsmith-url ... --env-key ...` | `install.py` | VERIFIED rendering (`test_init_renders_everything`, `test_init_keeps_existing_salt`, `test_findtime_real_host_unchanged`, `test_findtime_scaled_in_the_lab`, `bantime init --root`). Loading on a real host is CODE ONLY. | server-side key |
 | Python package | `pyproject.toml` (hatchling, entry point `bantime`, Python 3.11+, `flagsmith>=6.7,<7`). | `pip install` | `pyproject.toml` | PARTIAL: builds as a project; not published to PyPI. Install from the repository until it is. | SDK dependency |
-| Self-hosted Flagsmith compose | Flagsmith 2.295.2 with Experimentation, Postgres, task processor, the board, optional Caddy TLS profile. | `docker compose up -d` in `deploy/flagsmith/` | `deploy/flagsmith/docker-compose.yml`, `.env.example`, `Caddyfile` | CODE ONLY: never started | self-hosted Flagsmith, Experimentation, Postgres warehouse |
+| Self-hosted Flagsmith compose | Flagsmith 2.295.2 with Experimentation, Postgres, task processor, the board, optional Caddy TLS profile. | `docker compose up -d` in `deploy/flagsmith/` | `deploy/flagsmith/docker-compose.yml`, `.env.example`, `Caddyfile` | Captured: started by `deploy/flagsmith/bootstrap.py`; the lab runs against it. Not tried on a public host | self-hosted Flagsmith, Experimentation, Postgres warehouse |
 | Board image | Dockerfile for the board. | `docker compose up -d board` | `deploy/board/Dockerfile` | CODE ONLY: never built | none |
 | Fleet guide | Provider-terms check, Flagsmith box, per-host install, start, failure table, ship, retention. | read it | `docs/DEPLOY.md` | Written. Updated to match the code for Flagsmith-down behaviour, `init --salt-file` and the etckeeper commit; never followed on a real host. | all |
 | Real fleet | Several VPS hosts in different regions on one Flagsmith. | none | none | PARTIAL (spec item 6): only the Docker lab exists | none |
-| The app on the server | Self-hosted Flagsmith and the public board running for judges. | none | compose files only | MISSING as a running thing; CODE ONLY as files | none |
+| The app on the server | Self-hosted Flagsmith and the public board running for judges. | `bantime board --export` | compose files, `.github/workflows/pages.yml` | PARTIAL: the public board is live as a keyless snapshot at https://harshbpathak.github.io/bantime/; Flagsmith runs self-hosted for the lab, not on a public host | none |
 
 ## Spec items that are not built
 
 | Spec item | State | What is missing |
 |---|---|---|
 | The fleet of VPS hosts in several regions (item 6) | PARTIAL | No real host. Only 4 lab containers on one machine. |
-| The app on the server: self-hosted Flagsmith plus a public board (item 12) | MISSING | Nothing deployed; the compose file has never been started and the board image never built. |
+| The app on the server: self-hosted Flagsmith plus a public board (item 12) | PARTIAL | The public board is live on GitHub Pages as a keyless snapshot; self-hosted Flagsmith runs for the lab only. |
 | Real-attacker results | MISSING | None exist. They need public hosts and at least 24 hours of exposure before reading. |
 | A computed A/A result before the verdict (item 7) | PARTIAL | No A/A inference has been computed; in the one captured A/A report the control arm (47) is under the 50-identity floor and both arms are under 5 returns. |
 | /24 result beside the per-IP one (item 10) | PARTIAL | Code exists; the lab run had 24 identities. |
-| Results board as designed (item 9) | PARTIAL | Plain tables only; the design brief's "The Comparator" page is not built; no public URL. |
+| Results board as designed (item 9) | PARTIAL | The Comparator results page is built (`board_static/comparator.js`) and public at https://harshbpathak.github.io/bantime/. |
 | `pip install bantime` (item 11) | PARTIAL | Not published. |
-| Compose tested on a clean host (item 11) | MISSING | Never started. |
+| Compose tested on a clean host (item 11) | PARTIAL | Started locally by `bootstrap.py` for the lab; not tried on a clean public host. |
 | `bantime ship` as a commit (item 8) | PARTIAL | Commits with `/etc/fail2ban/.git` or etckeeper's `/etc/.git` (tested); flag read never run on a real host. |
 | Staged rollout through `production-servers` (item 5) | PARTIAL | Segment created, never exercised, and it matches every default host. |
 | Python fail2ban action `action.d/flagsmith_experiment.py` with remote evaluation (item 1) | Replaced by design | Built as a command action with local evaluation instead (see `Decision.md`). |

@@ -194,8 +194,11 @@ The board is at <http://localhost:8150> while the lab is up. The lab integration
 the lab up: `BANTIME_LAB=1 uv run pytest -m lab` (they also need `BANTIME_ADMIN_KEY` for the
 kill-switch test).
 
-`deploy/flagsmith/docker-compose.yml` is written to bring up such a Flagsmith, but it has never
-been started; treat it as untested.
+`deploy/flagsmith/docker-compose.yml` brings up such a Flagsmith (2.295.2 self-hosted, with
+Experimentation, Postgres and the task processor). `python deploy/flagsmith/bootstrap.py` starts
+it, creates the first user and organisation, and writes an organisation API key to the
+git-ignored `deploy/flagsmith/admin-key`. The lab runs against it. It has not been tried on a
+public host.
 
 ## Quick start: a real server
 
@@ -221,7 +224,7 @@ the server-side key. Keep both private.
 On each host, keeping the provider console open:
 
 ```sh
-PKG="git+<repository URL>"    # bantime is not on PyPI yet
+PKG="git+https://github.com/harshbpathak/bantime@main"    # bantime is not on PyPI yet
 sudo apt install -y fail2ban nftables python3-venv git
 sudo python3 -m venv /opt/bantime && sudo /opt/bantime/bin/pip install "$PKG"
 sudo ln -s /opt/bantime/bin/bantime /usr/local/bin/bantime
@@ -327,9 +330,11 @@ processor.
 ### Real attackers
 
 <!-- bantime:results-live:start -->
-_No real-attacker results yet. They come from public hosts running Bantime; only attackers
-first exposed at least 24 hours before the read can count as `returned`. This block is
-regenerated from Flagsmith by `bantime report --refresh --update-readme README.md`._
+_This entry ran no public hosts, so there are no real-attacker results, and every number in
+this README comes from the lab simulation below. Real results come from public hosts running
+Bantime ([Quick start: a real server](#quick-start-a-real-server)). Only attackers first exposed
+at least 24 hours before the read can count as `returned`. This block is regenerated from
+Flagsmith by `bantime report --refresh --update-readme README.md`._
 <!-- bantime:results-live:end -->
 
 ### Lab simulation
@@ -401,8 +406,8 @@ fixed ban time with no answer; there is no other assignment or statistics code i
 - An A/A experiment on its own flag and identity namespace, and a /24-keyed copy of the test on
   a third flag, because Flagsmith allows one active experiment per flag.
 - A standard flag as a kill switch.
-- Local evaluation with a server-side key, so the ban path costs no network round trip (0.4 ms
-  local against 315 ms remote per call, measured on the shared lab Flagsmith).
+- Local evaluation with a server-side key: the SDK keeps the environment document in memory and
+  refreshes it every 10 seconds, so deciding a ban makes no network call to Flagsmith.
 - Shipping through Flagsmith's Complete action on the same flag, mirrored into fail2ban by
   `bantime ship`.
 - A static copy of the board for GitHub Pages: `bantime board --snapshot board.json --export DIR`
@@ -421,6 +426,10 @@ The question comes up every time someone sets up a VPS, and the usual answer is 
 Bantime turns it into a result measured on the attackers that actually reach your hosts, and
 the result lands as a one-line change to `jail.d/bantime.local` that any fail2ban user can
 read. The same package works on one hobby VPS or a small fleet sharing one Flagsmith.
+
+For this entry it has run only in the Docker lab, with scripted bots. Running it on public
+hosts takes one install per host ([Quick start: a real server](#quick-start-a-real-server)),
+and no real-attacker data has been collected yet.
 
 It is meant to be left running on a real server, so the failure paths are part of the design;
 see [Privacy and safety](#privacy-and-safety).
@@ -475,8 +484,9 @@ Safety on a live server:
   and no address, and anything that looks like one is redacted before it is served or written
   to `board.json`. In `--snapshot` mode the board holds no key at all.
 
-Two caveats: the live board is handed an organisation API key although it only reads, and the
-watcher's status endpoint has no authentication (it binds to 127.0.0.1 by default and holds no
+Two caveats: a board run with `bantime board` against Flagsmith is handed an organisation API
+key although it only reads (the public GitHub Pages board is a keyless `--snapshot` export and
+holds no key), and the watcher's status endpoint has no authentication (it binds to 127.0.0.1 by default and holds no
 addresses).
 
 ## Honest limitations

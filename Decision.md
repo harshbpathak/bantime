@@ -1,6 +1,8 @@
 # Bantime: architectural decisions
 
-This file is for the engineer taking over Bantime. It records each major design decision: what was chosen, what else was on the table, why, and what it costs. Each one has a status and the files where it lives.
+This file records each major design decision in Bantime: what was chosen, what else was on the table, why, and what it costs. Each one has a status and the files where it lives.
+
+Three working notes from the build are cited below but are not published in this repository: **the spec** (the original design brief for Bantime), **the red team** (an adversarial review of that spec, looking for ways the experiment could mislead), and **the field guide** (notes from testing self-hosted Flagsmith's API and SDK by hand). Where a decision depends on one of them, the reason is written out here in full, so this file reads on its own.
 
 Status words:
 
@@ -185,8 +187,8 @@ All paths are relative to `bantime/`. The unit test suite is `uv run pytest`: 93
 **Context.** The spec asked for remote evaluation. Its "check on day one" list asked whether the action could call the SDK without slowing the ban path.
 
 **Options considered.**
-- Remote evaluation: one blocking HTTP call per ban. The field guide measured 315 ms per call on the busy shared lab.
-- Local evaluation: 0.4 ms per call in the same measurement, with the same variants and exposures still recorded (field guide section 12). Chosen.
+- Remote evaluation: one blocking HTTP call to Flagsmith per ban, so every ban waits on the network and fails when Flagsmith is slow or down.
+- Local evaluation: the SDK evaluates in-process from an environment document refreshed every 10 s, with the same variants and exposures still recorded, and no network call on the ban path. Chosen.
 
 **Why this one.** The ban path stays fast and keeps working on a slow Flagsmith, and the document fetch runs in the background with its own longer timeout (max of 30 seconds and `request_timeout`).
 
@@ -256,7 +258,7 @@ All paths are relative to `bantime/`. The unit test suite is `uv run pytest`: 93
 - `setup --trusted` needs the fleet salt file to hash the ranges.
 - The rule is only the `bt_net_plain` IN conditions. An earlier `bt_trusted == "true"` condition, a trait no code set, was removed.
 - Trusted sources are not logged by the knock rule, so they never produce events.
-- The task brief for this handover listed "trusted networks as the single audience segment". That is the field guide's suggestion, not what was built.
+- The original task brief listed "trusted networks as the single audience segment". That is the field guide's suggestion, not what was built.
 
 ## 11. The `production-servers` segment for a staged rollout
 
