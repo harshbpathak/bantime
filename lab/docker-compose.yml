@@ -1,0 +1,112 @@
+# Bantime lab: real sshd + fail2ban + nftables servers with Bantime installed by `bantime init`,
+# scripted attacker populations on distinct source addresses, and the results board.
+# LAB SIMULATION: every duration is compressed by BT_TIME_SCALE (360 = one real hour per 10 s).
+#
+# Driven by lab/run.py (it writes lab/.env with the Flagsmith keys and the fleet salt):
+#   python lab/run.py demo        # up, attack, report
+#   python lab/run.py down        # tear down
+name: bantime
+
+x-server: &server
+  image: bantime-lab-server:dev   # built by lab/run.py from lab/server/Dockerfile
+  cap_add: [NET_ADMIN]
+  extra_hosts: ["host.docker.internal:host-gateway"]
+  env_file: hosts.env   # environment key + salt only; the admin key never reaches a host
+  mem_limit: 256m
+  restart: "no"
+  healthcheck:
+    test: ["CMD-SHELL", "test -S /run/bantime/hook.sock && fail2ban-client ping >/dev/null && curl -s localhost:9922/stats | grep -q '\"flagsmith_document_loaded\": true'"]
+    interval: 3s
+    timeout: 3s
+    retries: 100
+
+x-bot: &bot
+  image: bantime-lab-attacker:dev   # built by lab/run.py from lab/attacker/Dockerfile
+  cap_add: [NET_ADMIN]
+  profiles: ["attack"]
+  restart: "no"
+  mem_limit: 384m
+
+networks:
+  labnet:
+    ipam:
+      config:
+        - subnet: 172.29.0.0/16
+          gateway: 172.29.0.1
+
+services:
+  # Main experiment fleet: two hosts on the same flag, so one attacker gets one policy everywhere.
+  edge-1:
+    <<: *server
+    hostname: edge-1
+    environment: { BT_FLAG: bantime_ssh_offender_policy, BT_UNIT: ip, BT_HOST_GROUP: production }
+    networks: { labnet: { ipv4_address: 172.29.0.11 } }
+  edge-2:
+    <<: *server
+    hostname: edge-2
+    environment: { BT_FLAG: bantime_ssh_offender_policy, BT_UNIT: ip, BT_HOST_GROUP: staging }
+    networks: { labnet: { ipv4_address: 172.29.0.12 } }
+  # A/A host: its own flag and identity namespace.
+  edge-aa:
+    <<: *server
+    hostname: edge-aa
+    environment: { BT_FLAG: bantime_ssh_offender_policy_aa, BT_UNIT: ip, BT_NAMESPACE: aa, BT_HOST_GROUP: production }
+    networks: { labnet: { ipv4_address: 172.29.0.13 } }
+  # Independence check: unit = one /24.
+  edge-net:
+    <<: *server
+    hostname: edge-net
+    environment: { BT_FLAG: bantime_ssh_offender_policy_net24, BT_UNIT: net24, BT_HOST_GROUP: production }
+    networks: { labnet: { ipv4_address: 172.29.0.14 } }
+
+  board:
+    image: bantime-lab-server:dev
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        exec bantime board --flagsmith-url http://host.docker.internal:8000
+        --project "$$BT_PROJECT" --environment "$$BT_ENVIRONMENT"
+        --hosts http://172.29.0.11:9922/stats --hosts http://172.29.0.12:9922/stats
+        --hosts http://172.29.0.13:9922/stats --hosts http://172.29.0.14:9922/stats
+        --label "lab simulation"
+        --note "Scripted bots in docker; one real hour = 3600/$$BT_TIME_SCALE seconds. These numbers say nothing about real attackers."
+        --port 8150
+    environment:
+      BANTIME_ADMIN_KEY: "${BT_ADMIN_KEY}"
+      BT_PROJECT: "${BT_PROJECT:-bantime-lab}"
+      BT_ENVIRONMENT: "${BT_ENVIRONMENT:-Lab}"
+      BT_TIME_SCALE: "${BT_TIME_SCALE:-360}"
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["127.0.0.1:8150:8150"]
+    mem_limit: 128m
+    networks: { labnet: { ipv4_address: 172.29.0.5 } }
+
+  # ---- attackers (profile "attack"); LAB SIMULATION ONLY ----
+  scanners:
+    <<: *bot
+    command: [--behaviour, scanner, --pool, "172.29.10.0/24x150:1",
+              --targets, "172.29.0.11,172.29.0.12,172.29.0.13,172.29.0.14",
+              --time-scale, "${BT_TIME_SCALE:-360}", --duration, "${BT_ATTACK_SECONDS:-480}", --spread, "180", --timeout, "30",
+              --concurrency, "${BT_BOT_CONCURRENCY:-12}", --host-offset, "${BT_HOST_OFFSET:-0}", --seed, "11"]
+    networks: { labnet: { ipv4_address: 172.29.0.21 } }
+  returners:
+    <<: *bot
+    command: [--behaviour, returner, --pool, "172.29.160.0/24x30:3",
+              --targets, "172.29.0.11,172.29.0.12,172.29.0.13,172.29.0.14",
+              --time-scale, "${BT_TIME_SCALE:-360}", --duration, "${BT_ATTACK_SECONDS:-480}", --spread, "150", --timeout, "12",
+              --return-every, "8", --concurrency, "48", --host-offset, "${BT_HOST_OFFSET:-0}", --seed, "12"]
+    networks: { labnet: { ipv4_address: 172.29.0.22 } }
+  workers:
+    <<: *bot
+    command: [--behaviour, worker, --pool, "172.29.190.0/24x15:3",
+              --targets, "172.29.0.11,172.29.0.12,172.29.0.13,172.29.0.14",
+              --time-scale, "${BT_TIME_SCALE:-360}", --duration, "${BT_ATTACK_SECONDS:-480}", --spread, "150",
+              --worker-every, "90", --timeout, "12", --concurrency, "24", --host-offset, "${BT_HOST_OFFSET:-0}", --seed, "13"]
+    networks: { labnet: { ipv4_address: 172.29.0.23 } }
+  # The operator, from the trusted network, mistyping a password over and over.
+  admin:
+    <<: *bot
+    command: [--behaviour, admin, --source, "172.29.0.50",
+              --targets, "172.29.0.11,172.29.0.12,172.29.0.13,172.29.0.14",
+              --time-scale, "${BT_TIME_SCALE:-360}", --duration, "${BT_ATTACK_SECONDS:-480}"]
+    networks: { labnet: { ipv4_address: 172.29.0.50 } }

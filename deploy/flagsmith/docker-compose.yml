@@ -1,0 +1,114 @@
+# Self-hosted Flagsmith with Experimentation on, plus the Bantime results board.
+# This is the "app" box: Flagsmith decides and measures, the board shows the result.
+#
+#   cp .env.example .env    # then edit every value marked CHANGE ME
+#   docker compose up -d
+#   docker compose --profile tls up -d     # adds Caddy with automatic HTTPS for your domains
+#
+# Flagsmith image and settings match the stock compose for this release, with
+# EXPERIMENTATION_ENABLED and Postgres as the events store ("Flagsmith database" warehouse).
+name: bantime-flagsmith
+
+x-flagsmith-env: &flagsmith-env
+  DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/flagsmith
+  USE_POSTGRES_FOR_ANALYTICS: 'true'
+  ENVIRONMENT: production
+  DJANGO_ALLOWED_HOSTS: '*'
+  FLAGSMITH_DOMAIN: ${FLAGSMITH_DOMAIN}
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
+  WAREHOUSE_CREDENTIALS_SECRET: ${WAREHOUSE_CREDENTIALS_SECRET}
+  TASK_RUN_METHOD: TASK_PROCESSOR
+  EXPERIMENTATION_ENABLED: 'true'
+  ALLOW_REGISTRATION_WITHOUT_INVITE: ${ALLOW_REGISTRATION_WITHOUT_INVITE:-false}
+  PREVENT_SIGNUP: ${PREVENT_SIGNUP:-false}
+  GUNICORN_WORKERS: '2'
+  GUNICORN_THREADS: '4'
+  TASK_PROCESSOR_NUM_THREADS: '2'
+
+x-image: &image docker.flagsmith.com/flagsmith/flagsmith:2.295.2
+
+volumes:
+  pgdata:
+  caddy_data:
+
+services:
+  postgres:
+    image: postgres:15.5-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: flagsmith
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -d flagsmith -U postgres']
+      interval: 2s
+      timeout: 2s
+      retries: 30
+      start_period: 20s
+
+  migrate-db:
+    image: *image
+    command: ['migrate']
+    environment:
+      <<: *flagsmith-env
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  flagsmith:
+    image: *image
+    restart: unless-stopped
+    command: ['serve']
+    environment:
+      <<: *flagsmith-env
+    ports:
+      - '${FLAGSMITH_BIND:-127.0.0.1}:8000:8000'
+    depends_on:
+      migrate-db:
+        condition: service_completed_successfully
+
+  flagsmith-task-processor:
+    image: *image
+    restart: unless-stopped
+    command: ['run-task-processor']
+    environment:
+      <<: *flagsmith-env
+    depends_on:
+      migrate-db:
+        condition: service_completed_successfully
+
+  board:
+    build:
+      context: ../..
+      dockerfile: deploy/board/Dockerfile
+    restart: unless-stopped
+    command:
+      - board
+      - --flagsmith-url=http://flagsmith:8000
+      - --project=${BANTIME_PROJECT:-bantime}
+      - --environment=${BANTIME_ENVIRONMENT:-Production}
+      - --label=live
+      - --refresh-every=900
+      - --port=8150
+    environment:
+      BANTIME_ADMIN_KEY: ${BANTIME_BOARD_KEY}
+    ports:
+      - '127.0.0.1:8150:8150'
+    depends_on:
+      - flagsmith
+
+  caddy:
+    image: caddy:2.8-alpine
+    profiles: ['tls']
+    restart: unless-stopped
+    ports: ['80:80', '443:443']
+    environment:
+      BOARD_DOMAIN: ${BOARD_DOMAIN}
+      FLAGSMITH_DOMAIN: ${FLAGSMITH_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [flagsmith, board]

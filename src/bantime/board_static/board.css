@@ -1,0 +1,38 @@
+:root {
+  --bg: #f6f5f1; --fg: #1d1d1b; --muted: #6b6a64; --card: #ffffff; --line: #e3e1d9;
+  --accent: #2456c7; --good: #1f7a46; --bad: #b3261e; --warn: #8a5a00; --host: #5b4a9e;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141413; --fg: #ecebe6; --muted: #a3a199; --card: #1d1d1b; --line: #33322e;
+    --accent: #7ea3ff; --good: #5fcf8f; --bad: #ff8a80; --warn: #e3b25a; --host: #b5a6ff;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.top { display: flex; gap: 16px; justify-content: space-between; align-items: flex-end; flex-wrap: wrap;
+  padding: 24px 16px 8px; max-width: 1100px; margin: 0 auto; }
+h1 { font-size: clamp(22px, 4vw, 34px); margin: 0; line-height: 1.15; }
+h2 { font-size: 18px; margin: 0 0 8px; }
+h3 { font-size: 15px; margin: 16px 0 6px; }
+.eyebrow { margin: 0 0 4px; color: var(--muted); font-size: 13px; }
+main { max-width: 1100px; margin: 0 auto; padding: 8px 16px 40px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 14px 0; overflow-x: auto; }
+.source { padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); font-weight: 600; font-size: 13px; }
+.source.lab { color: var(--warn); border-color: var(--warn); }
+.source.live { color: var(--good); border-color: var(--good); }
+.muted { color: var(--muted); }
+.error { background: var(--card); border: 1px solid var(--bad); color: var(--bad); border-radius: 10px; padding: 12px 16px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; min-width: 520px; }
+th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { font-weight: 600; color: var(--muted); font-size: 13px; }
+.tag { font-size: 12px; font-weight: 500; padding: 2px 6px; border-radius: 4px; border: 1px solid currentColor; margin-left: 6px; }
+.tag.host { color: var(--host); }
+.better { color: var(--good); font-weight: 600; }
+.worse { color: var(--bad); font-weight: 600; }
+.aa.pass #aa-text { color: var(--good); }
+.aa.false_winner #aa-text { color: var(--bad); }
+.bars { display: flex; align-items: flex-end; gap: 2px; height: 64px; margin-top: 6px; }
+.bars span { flex: 1; background: var(--accent); min-height: 1px; border-radius: 2px 2px 0 0; }
+.foot { font-size: 13px; margin-top: 24px; }

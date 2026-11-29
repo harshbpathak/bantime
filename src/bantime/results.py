@@ -1,0 +1,166 @@
+"""Read Flagsmith's own experiment results and reshape them for the report and the board.
+
+Nothing here computes statistics. Lift, interval and chance to win are copied from
+Flagsmith's results endpoint; the only arithmetic is sum / n to show a per-arm mean, which
+is the same number Flagsmith's dashboard shows next to each arm.
+"""
+
+from __future__ import annotations
+
+import time
+from typing import Any
+
+from bantime.admin import Admin
+from bantime.provision import FLAG_AA, FLAG_MAIN, FLAG_NET, METRIC_GUESSES, METRIC_KNOCKS, METRIC_RETURNED
+
+ORDER = ("main", "aa", "net24")
+FLAGS = {"main": FLAG_MAIN, "aa": FLAG_AA, "net24": FLAG_NET}
+TITLES = {
+    "main": "Main experiment (unit: one IP)",
+    "aa": "A/A run (two identical 10-minute bans)",
+    "net24": "Independence check (unit: one /24)",
+}
+ARM_LABELS = {
+    "main": {"control": "ban_10m (control)", "ban_24h": "ban_24h", "tarpit": "tarpit"},
+    "net24": {"control": "ban_10m (control)", "ban_24h": "ban_24h", "tarpit": "tarpit"},
+    "aa": {"control": "ban_10m (A, control)", "ban_10m_b": "ban_10m (B)"},
+}
+METRIC_ROLES = {METRIC_RETURNED: "primary", METRIC_KNOCKS: "secondary", METRIC_GUESSES: "secondary"}
+MIN_IDENTITIES = 50     # Flagsmith shows no inference below this many identities per arm
+MIN_CONVERSIONS = 5     # ... or below this many converters, for Occurrence metrics
+def verdict(inference: dict | None) -> str:
+    """Whether Flagsmith has computed inference. No winner label is derived: Flagsmith's API has
+    no "winning" field, so the report and board quote chance to win, lift and interval only."""
+    if inference is None or inference.get("chance_to_win") is None:
+        return "collecting data"
+    return "computed"
+
+def _metric_meta(exp: dict) -> dict[int, dict]:
+    return {m["metric"]: m for m in exp.get("metrics", [])}
+
+
+def shape_experiment(key: str, exp: dict, results: dict | None, exposures: dict | None) -> dict:
+    meta = _metric_meta(exp)
+    labels = ARM_LABELS.get(key, {})
+    out: dict[str, Any] = {
+        "key": key,
+        "title": TITLES.get(key, key),
+        "flag": exp["feature"]["name"],
+        "experiment_id": exp["id"],
+        "name": exp["name"],
+        "status": exp["status"],
+        "started_at": exp.get("started_at"),
+        "ended_at": exp.get("ended_at"),
+        "rollout_decision": exp.get("rollout_decision"),
+        "rollout_variant": exp.get("rollout_variant"),
+        "arm_labels": labels,
+        "results_as_of": results.get("as_of") if results else None,
+        "results_is_final": results.get("is_final") if results else None,
+        "results_last_error_at": results.get("last_error_at") if results else None,
+        "exposures_as_of": exposures.get("as_of") if exposures else None,
+        "excluded_identities": None,
+        "exposures_timeseries": [],
+        "identities": {},
+        "srm_p_value": None,
+        "metrics": [],
+    }
+    if exposures and exposures.get("payload"):
+        p = exposures["payload"]
+        out["excluded_identities"] = p.get("excluded_identities")
+        ts = (p.get("timeseries") or {}).get("points") or []
+        out["exposures_timeseries"] = [{"bucket": pt["bucket"], "new_identities": pt["new_identities"]} for pt in ts]
+    if results and results.get("payload"):
+        p = results["payload"]
+        out["srm_p_value"] = p.get("srm_p_value")
+        if not out["exposures_timeseries"]:
+            ts = (p.get("exposures_timeseries") or {}).get("points") or []
+            out["exposures_timeseries"] = [{"bucket": pt["bucket"], "new_identities": pt["new_identities"]} for pt in ts]
+        for m in p.get("metrics", []):
+            mm = meta.get(m["metric_id"], {})
+            name = mm.get("metric_name", str(m["metric_id"]))
+            variants = {}
+            for v, st in (m.get("variants") or {}).items():
+                n = st.get("n") or 0
+                variants[v] = {"n": n, "sum": st.get("sum"), "mean": (st.get("sum") or 0) / n if n else None}
+                out["identities"][v] = max(out["identities"].get(v, 0), n)
+            inference = {}
+            for v, inf in (m.get("inference") or {}).items():
+                inference[v] = None if inf is None else {
+                    "lift": inf.get("lift"), "ci_low": inf.get("ci_low"), "ci_high": inf.get("ci_high"),
+                    "chance_to_win": inf.get("chance_to_win"), "verdict": verdict(inf)}
+            for v in variants:
+                if v != "control" and v not in inference:
+                    inference[v] = None
+            ts = m.get("conversions_timeseries")
+            out["metrics"].append({
+                "metric_id": m["metric_id"],
+                "name": name,
+                "role": METRIC_ROLES.get(name, "secondary"),
+                "aggregation": mm.get("aggregation"),
+                "direction": mm.get("direction"),
+                "expected_direction": mm.get("expected_direction"),
+                "variants": variants,
+                "inference": inference,
+                "conversions_timeseries": (ts or {}).get("points") if ts else None,
+            })
+        out["metrics"].sort(key=lambda m: (m["role"] != "primary", m["name"]))
+    return out
+
+
+def fetch(admin: Admin, env_key: str, project_id: int, *, refresh: bool = False, wait: float = 90,
+          say=lambda *_: None) -> dict:
+    """Everything the report and the board show, straight from Flagsmith."""
+    out: dict[str, Any] = {"source": "flagsmith", "fetched_at_epoch": int(time.time()), "experiments": {},
+                           "refresh": {}}
+    for key in ORDER:
+        feat = admin.find_feature(project_id, FLAGS[key])
+        if feat is None:
+            continue
+        exp = admin.latest_experiment(env_key, feat["id"])
+        if exp is None:
+            continue
+        exp = admin.experiment(env_key, exp["id"])
+        if refresh and exp["status"] != "created":
+            before_r = admin.computed(env_key, exp["id"], "results")
+            before_e = admin.computed(env_key, exp["id"], "exposures")
+            acc_e, msg_e = admin.refresh(env_key, exp["id"], "exposures")
+            acc_r, msg_r = admin.refresh(env_key, exp["id"], "results")
+            out["refresh"][key] = {"exposures": msg_e, "results": msg_r}
+            say(f"{key}: exposures {msg_e}; results {msg_r}")
+            # The shared task queue can lag or drop a refresh: only trust numbers whose as_of moved.
+            for what, acc, before in (("exposures", acc_e, before_e), ("results", acc_r, before_r)):
+                prev = (before or {}).get("as_of")
+                if acc:
+                    now = admin.wait_computed(env_key, exp["id"], what, prev, wait)
+                    moved = bool(now and now.get("as_of") and now.get("as_of") != prev)
+                else:
+                    moved = False
+                out["refresh"][key][f"{what}_as_of_moved"] = moved
+                if acc and not moved:
+                    say(f"{key}: {what} as_of did not move within {wait:.0f}s; numbers may be stale")
+        results = admin.computed(env_key, exp["id"], "results") if exp["status"] != "created" else None
+        exposures = admin.computed(env_key, exp["id"], "exposures") if exp["status"] != "created" else None
+        out["experiments"][key] = shape_experiment(key, exp, results, exposures)
+    return out
+
+
+def aa_status(shaped: dict) -> dict:
+    """The A/A run, quoted from Flagsmith. Both arms apply the same ban, so any difference is
+    noise; the numbers are shown without a verdict."""
+    aa = shaped.get("experiments", {}).get("aa")
+    if not aa:
+        return {"state": "missing", "text": "No A/A experiment found.", "values": []}
+    values = []
+    for m in aa["metrics"]:
+        for v, inf in m["inference"].items():
+            if inf is not None:
+                values.append({"metric": m["name"], "arm": v, "chance_to_win": inf["chance_to_win"],
+                               "lift": inf["lift"], "ci_low": inf["ci_low"], "ci_high": inf["ci_high"]})
+    if not values:
+        return {"state": "collecting", "text": "Collecting data: Flagsmith has not computed inference for the A/A arms yet.",
+                "values": []}
+    parts = [f"{x['metric']}: chance to win {x['chance_to_win'] * 100:.1f}%, lift {x['lift'] * 100:+.1f}% "
+             f"({x['ci_low'] * 100:+.1f}% to {x['ci_high'] * 100:+.1f}%)" for x in values]
+    return {"state": "computed",
+            "text": "Two identical 10-minute-ban arms, as Flagsmith reports them: " + "; ".join(parts) + ".",
+            "values": values}

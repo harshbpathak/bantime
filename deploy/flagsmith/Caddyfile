@@ -1,0 +1,9 @@
+{$BOARD_DOMAIN} {
+	encode gzip
+	reverse_proxy board:8150
+}
+
+{$FLAGSMITH_DOMAIN} {
+	encode gzip
+	reverse_proxy flagsmith:8000
+}
