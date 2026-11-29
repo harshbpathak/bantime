@@ -1,0 +1,35 @@
+{
+  "_comment": "Test fixture in the shape of Flagsmith's experiment, computed results and computed exposures payloads. The numbers are made up for the tests only and are not results.",
+  "experiment": {
+    "id": 7, "name": "bantime main", "status": "running", "started_at": null, "ended_at": null,
+    "rollout_decision": null, "rollout_variant": null,
+    "feature": {"name": "bantime_ssh_offender_policy"},
+    "metrics": [
+      {"metric": 1, "metric_name": "bantime_returned", "aggregation": "occurrence", "direction": "down", "expected_direction": "decrease"},
+      {"metric": 2, "metric_name": "bantime_knocks", "aggregation": "count", "direction": "down", "expected_direction": "decrease"},
+      {"metric": 3, "metric_name": "bantime_guesses", "aggregation": "count", "direction": "down", "expected_direction": "decrease"}
+    ]
+  },
+  "results": {
+    "as_of": "fixture-as-of", "is_final": false, "last_error_at": null,
+    "payload": {
+      "srm_p_value": null,
+      "metrics": [
+        {"metric_id": 1,
+         "variants": {"control": {"n": 60, "sum": 30.0}, "ban_24h": {"n": 58, "sum": 20.0}, "tarpit": {"n": 55, "sum": 11.0}},
+         "inference": {"ban_24h": null, "tarpit": {"lift": -0.6, "ci_low": -0.8, "ci_high": -0.3, "chance_to_win": 0.99}}},
+        {"metric_id": 2,
+         "variants": {"control": {"n": 60, "sum": 600.0}, "ban_24h": {"n": 58, "sum": 300.0}, "tarpit": {"n": 55, "sum": 50.0}},
+         "inference": {"ban_24h": null, "tarpit": null}},
+        {"metric_id": 3,
+         "variants": {"control": {"n": 60, "sum": 120.0}, "ban_24h": {"n": 58, "sum": 90.0}, "tarpit": {"n": 55, "sum": 5.0}},
+         "inference": {"ban_24h": null, "tarpit": null}}
+      ]
+    }
+  },
+  "exposures": {
+    "as_of": "fixture-as-of",
+    "payload": {"excluded_identities": 1, "timeseries": {"points": [
+      {"bucket": "b1", "new_identities": {"control": 60, "ban_24h": 58, "tarpit": 55}}]}}
+  }
+}

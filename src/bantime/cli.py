@@ -100,9 +100,20 @@ def cmd_init(args) -> int:
     problems = cfg.validate()
     if problems:
         return ui.error("; ".join(problems))
-    plan = install.plan(root, cfg, salt=args.salt, auth_log=args.auth_log, trust_ssh_client=not args.no_trust_ssh_client)
+    salt = args.salt
+    salt_warnings: list[str] = []
+    if args.salt_file:
+        try:
+            salt, salt_warnings = install.read_salt_file(args.salt_file)
+        except (OSError, ValueError) as exc:
+            return ui.error(f"cannot use --salt-file: {exc}")
+    plan = install.plan(root, cfg, salt=salt, auth_log=args.auth_log, trust_ssh_client=not args.no_trust_ssh_client)
     written = install.write(plan)
     ui.heading("bantime init")
+    for w in salt_warnings:
+        ui.warn(w)
+    if plan.replaced_salt:
+        ui.warn("replaced a different salt that was already installed: this host's identities change")
     for path in written:
         ui.ok(f"wrote {path}")
     for net in plan.added_trusted:
@@ -289,7 +300,14 @@ def cmd_ship(args) -> int:
         ui.ok("already shipped: no change")
         return 0
     print(res.diff)
-    ui.ok("committed in /etc/fail2ban: " + res.commit_message if res.committed else "written (no git repository in /etc/fail2ban to commit to)")
+    if res.committed:
+        ui.ok(f"committed in {res.repo}: {res.commit_message} ({', '.join(str(f) for f in res.committed_files)})")
+    elif args.no_commit:
+        ui.ok("written (--no-commit: nothing committed)")
+    elif res.repo is not None:
+        ui.warn(f"written, but the commit in {res.repo} failed: {res.commit_error}")
+    else:
+        ui.ok("written (the jail file is not in a git repository such as /etc/fail2ban/.git or /etc/.git)")
     return 0
 
 
@@ -331,21 +349,24 @@ def cmd_report(args) -> int:
     ui.heading("bantime report (numbers from Flagsmith's results endpoint)")
     shaped = results.fetch(admin, env_key, pid, refresh=args.refresh, wait=args.wait, say=ui.info)
     hosts = json.loads(Path(args.hosts_file).read_text()) if args.hosts_file else []
-    for url in args.hosts or []:
+    for i, url in enumerate(args.hosts or []):
         import requests
 
         try:
             hosts.append(requests.get(url, timeout=5).json())
         except Exception as exc:  # noqa: BLE001
             ui.warn(f"host stats {url} unreachable: {exc.__class__.__name__}")
+            # kept (without the URL) so reconciliation knows the host counts are incomplete
+            hosts.append({"reachable": False, "error": exc.__class__.__name__, "name": f"host {i + 1}"})
     label = args.label
     block = args.block or ("results-lab" if "lab" in label.lower() else "results-live")
-    md = report.markdown(shaped, label, args.note or "", hosts or None, block=block)
     out_dir = Path(args.out)
-    report.save_json({**shaped, "data_source": label, "hosts": hosts}, out_dir / "report.json")
-    (out_dir / "report.md").write_text(md, encoding="utf-8")
-    print(md)
-    ui.ok(f"saved {out_dir / 'report.md'} and report.json")
+    md = report.write_outputs(shaped, hosts, label, args.note or "", out_dir, block=block)
+    if args.table:
+        print(report.blog_table(shaped))
+    else:
+        print(md)
+        ui.ok(f"saved {out_dir / 'report.md'}, report.json, board.json and share-card.svg")
     if args.update_readme:
         if report.update_readme(Path(args.update_readme), md, block):
             ui.ok(f"updated the results section of {args.update_readme}")
@@ -391,9 +412,17 @@ def cmd_killswitch(args) -> int:
 def cmd_board(args) -> int:
     from bantime.board import BoardSettings, serve
 
+    if args.snapshot:
+        if not Path(args.snapshot).is_file():
+            return ui.error(f"snapshot file {args.snapshot} not found", "run `bantime report` (it writes board.json)")
+        logging.basicConfig(level=logging.INFO, format="%(asctime)s board %(levelname)s %(message)s")
+        serve(BoardSettings(flagsmith_url="", api_key="", project=args.project, environment=args.environment,
+                            snapshot=args.snapshot, port=args.port, bind=args.bind))
+        return 0
     key = args.api_key or os.environ.get("BANTIME_ADMIN_KEY")
     if not key:
-        return ui.error("no Flagsmith key for the board", "pass --api-key or set BANTIME_ADMIN_KEY")
+        return ui.error("no Flagsmith key for the board",
+                        "pass --api-key or set BANTIME_ADMIN_KEY, or serve a report with --snapshot board.json")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s board %(levelname)s %(message)s")
     serve(BoardSettings(
         flagsmith_url=args.flagsmith_url or os.environ.get("BANTIME_FLAGSMITH_URL", "http://localhost:8000"),
@@ -418,7 +447,11 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--namespace", default="", help="identity prefix, e.g. 'aa' on the A/A host")
     s.add_argument("--host-group", default="production")
     s.add_argument("--trusted", action="append", help="CIDR never banned or enrolled (repeatable)")
-    s.add_argument("--salt", help="the fleet salt (same on every host); generated if absent")
+    salt_opt = s.add_mutually_exclusive_group()
+    salt_opt.add_argument("--salt", help="the fleet salt (same on every host); visible in the process list, "
+                                         "prefer --salt-file. Generated if absent and none is installed")
+    salt_opt.add_argument("--salt-file", metavar="PATH",
+                          help="read the fleet salt from this 0600 file and install it to /etc/bantime/salt")
     s.add_argument("--auth-log", help="sshd log file, or 'journal' (auto-detected)")
     s.add_argument("--kernel-log", help="read knocks from this kernel log file instead of NFLOG")
     s.add_argument("--time-scale", type=float, default=1.0, help="LAB ONLY: divide every duration by this")
@@ -488,6 +521,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--out", default=".run/report")
     s.add_argument("--update-readme", help="replace the results block in this README")
     s.add_argument("--block", choices=["results-live", "results-lab"], help="README block (default from --label)")
+    s.add_argument("--table", action="store_true", help="print only the blog-ready results table to stdout")
     s.set_defaults(fn=cmd_report)
 
     s = sub.add_parser("aa", help="the A/A run's verdict")
@@ -508,6 +542,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--refresh-every", type=float, default=0, help="ask Flagsmith to recompute every N s (>= 300)")
     s.add_argument("--port", type=int, default=8150)
     s.add_argument("--bind", default="0.0.0.0")
+    s.add_argument("--snapshot", metavar="PATH", help="serve a board.json written by `bantime report` (no key needed)")
     s.set_defaults(fn=cmd_board)
     return p
 

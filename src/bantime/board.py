@@ -4,16 +4,22 @@
     GET /api/board    everything the page shows, as JSON
     GET /healthz      liveness
 
+Two modes. Live: built from Flagsmith with the organisation key. Snapshot (`--snapshot PATH`):
+serves a board.json written by `bantime report`, needs no key, and re-reads the file when it
+changes. The payload contract is docs/board-payload.md.
+
 Statistics come only from Flagsmith's results endpoint (results.fetch). Host-side numbers
-(tarpit sockets, arrivals per lab hour, /24 clustering) are fetched from each host's status
-endpoint and labelled "host". The Flagsmith key stays in this process; the JSON never
-contains a key or an address.
+(tarpit sockets, arrivals per lab hour, /24 clustering, event counters) are fetched from each
+host's status endpoint and labelled "host". The Flagsmith key stays in this process; the JSON
+never contains a key or an address (scrub() redacts anything that looks like one).
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import os
+import re
 import threading
 import time
 from dataclasses import dataclass, field
@@ -24,7 +30,8 @@ import requests
 
 from bantime import __version__
 from bantime.admin import Admin
-from bantime.results import MIN_CONVERSIONS, MIN_IDENTITIES, aa_status, fetch
+from bantime.results import (MIN_CONVERSIONS, MIN_IDENTITIES, RECONCILIATION_TOLERANCE, aa_status, annotate,
+                             fetch, provenance)
 
 log = logging.getLogger("bantime.board")
 
@@ -42,6 +49,72 @@ class BoardSettings:
     refresh_every: float = 0.0  # ask Flagsmith to recompute (>= 300 s; Flagsmith throttles to 5 min)
     bind: str = "0.0.0.0"
     port: int = 8150
+    snapshot: str | None = None  # path to a board.json written by `bantime report`
+
+
+def payload(shaped: dict, hosts: list[dict], label: str, note: str = "", *, mode: str = "live") -> dict:
+    """The /api/board object (docs/board-payload.md). Shared by the live board and `bantime report`."""
+    annotate(shaped, hosts, label)
+    exps = shaped.get("experiments", {})
+    up = [h for h in hosts if h.get("reachable", True) is not False]
+    now = int(time.time())
+    return {
+        "version": __version__,
+        "data_source": label,
+        "note": note,
+        "generated_epoch": now,
+        "mode": mode,
+        "snapshot_of": None if mode == "live" else {
+            "label": label, "generated_epoch": now,
+            "results_as_of": {k: e.get("results_as_of") for k, e in exps.items()}},
+        "provenance": provenance(label),
+        "thresholds": {"min_identities_per_arm": MIN_IDENTITIES, "min_conversions": MIN_CONVERSIONS,
+                       "win_probability": 0.95},
+        "reconciliation_tolerance": dict(RECONCILIATION_TOLERANCE),
+        "experiments": exps,
+        "aa": aa_status(shaped),
+        "hosts": hosts,
+        "hosts_unreachable": len(hosts) - len(up),
+        "tarpit_open_sockets_total": sum((h.get("tarpit") or {}).get("open_sockets", 0) for h in up),
+        "tarpit_peak_open_sockets_max": max([(h.get("tarpit") or {}).get("peak_open_sockets", 0) for h in up] or [0]),
+    }
+
+
+_IPV4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
+_IPV6 = re.compile(r"(?i)(?<![0-9a-f:])(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}(?![0-9a-f:])"
+                   r"|(?<![0-9a-f:])(?:[0-9a-f]{1,4}:){1,6}:(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*)?(?![0-9a-f:])")
+_KEYLIKE = re.compile(r"\bser\.[A-Za-z0-9_-]{8,}|\bApi-Key\b", re.I)
+
+
+def leaks(obj, secrets: tuple[str, ...] = ()) -> list[str]:
+    """Strings in obj that look like an IP address or a key, or contain a known secret."""
+    found: list[str] = []
+
+    def walk(x):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                walk(k)
+                walk(v)
+        elif isinstance(x, (list, tuple)):
+            for v in x:
+                walk(v)
+        elif isinstance(x, str):
+            if _IPV4.search(x) or _IPV6.search(x) or _KEYLIKE.search(x) or any(s and s in x for s in secrets):
+                found.append(x)
+
+    walk(obj)
+    return found
+
+
+def scrub(obj, secrets: tuple[str, ...] = ()):
+    """Copy of obj with every leaking string replaced by "[redacted]"."""
+    if isinstance(obj, dict):
+        return {scrub(k, secrets): scrub(v, secrets) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [scrub(v, secrets) for v in obj]
+    if isinstance(obj, str) and leaks(obj, secrets):
+        return "[redacted]"
+    return obj
 
 
 class BoardData:
@@ -85,19 +158,7 @@ class BoardData:
             self._last_refresh = time.time()
         shaped = fetch(self.admin, env_key, pid, refresh=refresh, wait=30)
         hosts = self._hosts()
-        return {
-            "version": __version__,
-            "data_source": self.s.label,
-            "note": self.s.note,
-            "generated_epoch": int(time.time()),
-            "thresholds": {"min_identities_per_arm": MIN_IDENTITIES, "min_conversions": MIN_CONVERSIONS,
-                           "win_probability": 0.95},
-            "experiments": shaped["experiments"],
-            "aa": aa_status(shaped),
-            "hosts": hosts,
-            "tarpit_open_sockets_total": sum((h.get("tarpit") or {}).get("open_sockets", 0) for h in hosts if h.get("reachable")),
-            "tarpit_peak_open_sockets_max": max([(h.get("tarpit") or {}).get("peak_open_sockets", 0) for h in hosts if h.get("reachable")] or [0]),
-        }
+        return scrub(payload(shaped, hosts, self.s.label, self.s.note, mode="live"), (self.s.api_key, env_key))
 
     def get(self) -> dict:
         with self._lock:
@@ -107,10 +168,44 @@ class BoardData:
                     self._cache["error"] = None
                 except Exception as exc:  # noqa: BLE001 - the page shows the error state
                     log.warning("board build failed: %s", exc)
-                    base = self._cache or {"experiments": {}, "hosts": [], "aa": None, "data_source": self.s.label}
+                    base = self._cache or {"experiments": {}, "hosts": [], "aa": None, "data_source": self.s.label,
+                                           "mode": "live", "snapshot_of": None,
+                                           "provenance": provenance(self.s.label),
+                                           "reconciliation_tolerance": dict(RECONCILIATION_TOLERANCE)}
                     base["error"] = f"Could not reach Flagsmith ({exc.__class__.__name__}). Showing the last good data, if any."
                     self._cache = base
                 self._cache_at = time.time()
+            return self._cache
+
+
+class SnapshotData:
+    """Serves a board.json written by `bantime report`. Needs no Flagsmith key; re-read on change."""
+
+    def __init__(self, path: str):
+        self.path = path
+        self._cache: dict | None = None
+        self._sig: tuple | None = None
+        self._lock = threading.Lock()
+
+    def get(self) -> dict:
+        with self._lock:
+            try:
+                st = os.stat(self.path)
+                sig = (st.st_mtime_ns, st.st_size)
+                if self._cache is None or sig != self._sig:
+                    with open(self.path, encoding="utf-8") as f:
+                        obj = json.load(f)
+                    if not isinstance(obj, dict):
+                        raise ValueError("board.json is not a JSON object")
+                    obj.setdefault("mode", "snapshot")
+                    obj["error"] = obj.get("error")
+                    self._cache, self._sig = scrub(obj), sig
+            except (OSError, ValueError) as exc:
+                log.warning("snapshot read failed: %s", exc)
+                base = dict(self._cache or {"experiments": {}, "hosts": [], "aa": None, "mode": "snapshot",
+                                            "snapshot_of": None})
+                base["error"] = f"Could not read the snapshot file ({exc.__class__.__name__}). Showing the last good data, if any."
+                return base
             return self._cache
 
 
@@ -120,10 +215,11 @@ def _static(name: str) -> bytes:
 
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml"}
+CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'"
 
 
-def serve(s: BoardSettings) -> None:
-    data = BoardData(s)
+def make_handler(data) -> type[BaseHTTPRequestHandler]:
+    """Request handler over any object with get() -> dict (BoardData, SnapshotData or a fake)."""
 
     class H(BaseHTTPRequestHandler):
         server_version = "bantime-board"
@@ -135,8 +231,7 @@ def serve(s: BoardSettings) -> None:
             self.send_header("Cache-Control", cache)
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
-            self.send_header("Content-Security-Policy",
-                             "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'")
+            self.send_header("Content-Security-Policy", CSP)
             self.end_headers()
             self.wfile.write(body)
 
@@ -150,7 +245,7 @@ def serve(s: BoardSettings) -> None:
                 self._send(200, _static("index.html"), TYPES[".html"])
             elif path.startswith("/static/"):
                 name = path[len("/static/"):]
-                if "/" in name or ".." in name:
+                if "/" in name or "\\" in name or ".." in name:
                     self._send(404, b"not found", "text/plain")
                     return
                 ext = "." + name.rsplit(".", 1)[-1] if "." in name else ""
@@ -164,7 +259,18 @@ def serve(s: BoardSettings) -> None:
         def log_message(self, fmt, *args):
             log.debug(fmt, *args)
 
-    srv = ThreadingHTTPServer((s.bind, s.port), H)
+    return H
+
+
+def make_server(data, bind: str = "127.0.0.1", port: int = 0) -> ThreadingHTTPServer:
+    srv = ThreadingHTTPServer((bind, port), make_handler(data))
     srv.daemon_threads = True
-    print(f"board on http://{'localhost' if s.bind in ('0.0.0.0', '') else s.bind}:{s.port}  (data source: {s.label})", flush=True)
+    return srv
+
+
+def serve(s: BoardSettings) -> None:
+    data = SnapshotData(s.snapshot) if s.snapshot else BoardData(s)
+    srv = make_server(data, s.bind, s.port)
+    where = f"snapshot {s.snapshot}" if s.snapshot else f"data source: {s.label}"
+    print(f"board on http://{'localhost' if s.bind in ('0.0.0.0', '') else s.bind}:{s.port}  ({where})", flush=True)
     srv.serve_forever()

@@ -15,7 +15,7 @@ import json
 import re
 from pathlib import Path
 
-from bantime.results import ARM_LABELS, MIN_CONVERSIONS, MIN_IDENTITIES, ORDER, aa_status
+from bantime.results import ARM_LABELS, MIN_CONVERSIONS, MIN_IDENTITIES, ORDER, aa_status, annotate
 
 START = "<!-- bantime:results:start -->"
 END = "<!-- bantime:results:end -->"
@@ -100,8 +100,12 @@ def markdown(shaped: dict, label: str, note: str = "", host_stats: list[dict] | 
                f"Occurrence metric, {MIN_CONVERSIONS} conversions).")
     out.append("")
     exps = shaped.get("experiments", {})
+    if any("reconciliation" not in e for e in exps.values()):
+        annotate(shaped, host_stats or [], label)
     if not exps:
         out += ["_No experiments found in Flagsmith. Run `bantime setup` first._", ""]
+    else:
+        out += ["#### Results table (primary metric)", "", blog_table(shaped)]
     for key in ORDER:
         if key in exps:
             out += experiment_markdown(exps[key])
@@ -109,6 +113,7 @@ def markdown(shaped: dict, label: str, note: str = "", host_stats: list[dict] | 
             if ref and not ref.get("results_as_of_moved"):
                 out += [f"_Flagsmith did not finish a fresh computation for this experiment during the report; "
                         f"the numbers above are as of {exps[key].get('results_as_of') or 'never'}._", ""]
+            out += reconciliation_markdown(exps[key])
     aa = aa_status(shaped)
     out += [f"**A/A status:** {aa['text']}", ""]
     if host_stats:
@@ -123,6 +128,8 @@ def independence_markdown(host_stats: list[dict]) -> list[str]:
     lines.append("| Host group | Flag | Unit | Exposed identities | Distinct /24s | Largest /24 | Tarpit peak open sockets |")
     lines.append("|---|---|---|---:|---:|---:|---:|")
     for h in host_stats:
+        if h.get("reachable") is False:
+            continue
         ind = h.get("independence") or {}
         tp = h.get("tarpit") or {}
         lines.append(f"| {h.get('host_group')} | `{h.get('flag')}` | {h.get('unit')} | {ind.get('identities', 'n/a')} | "
@@ -144,3 +151,154 @@ def update_readme(readme: Path, block: str, name: str | None = None) -> bool:
 def save_json(shaped: dict, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(shaped, indent=2), encoding="utf-8")
+
+
+def write_outputs(shaped: dict, hosts: list[dict], label: str, note: str, out_dir: Path,
+                  block: str | None = None) -> str:
+    """report.json, report.md, board.json (the /api/board payload, snapshot mode) and
+    share-card.svg. Returns the markdown."""
+    from bantime.board import payload, scrub
+
+    board = scrub(payload(shaped, hosts, label, note, mode="snapshot"))   # also annotates shaped
+    md = markdown(shaped, label, note, hosts or None, block=block)
+    save_json({**shaped, "data_source": label, "hosts": hosts}, out_dir / "report.json")
+    save_json(board, out_dir / "board.json")
+    (out_dir / "report.md").write_text(md, encoding="utf-8")
+    (out_dir / "share-card.svg").write_text(share_card(shaped, label), encoding="utf-8")
+    return md
+
+
+# ---------------------------------------------------------------- reconciliation, blog table, share card
+def reconciliation_markdown(exp: dict) -> list[str]:
+    """Flagsmith's event sums beside the hosts' own counts (subtraction only)."""
+    rows = exp.get("reconciliation") or []
+    if not rows:
+        return []
+    tol = exp.get("reconciliation_tolerance") or {}
+    lines = [f"**Event reconciliation, {exp['title']}.** Flagsmith's sum beside the host-side count, "
+             f"flagged when {tol.get('rule', 'n/a')} fails (absolute {tol.get('absolute')}, relative "
+             f"{tol.get('relative')}). Per-arm rows use each host's per-arm counts; the \"all arms\" row uses "
+             "the hosts' delivery counters, which exist per event only.", ""]
+    lines.append("| Metric | Arm | Flagsmith sum | Host count | Host source | Diff | Within tolerance |")
+    lines.append("|---|---|---:|---:|---|---:|---|")
+    for r in rows:
+        arm = "all arms" if r["arm"] == "all" else arm_label(exp["key"], r["arm"])
+        fs = "n/a" if r["flagsmith_sum"] is None else f"{r['flagsmith_sum']:g}"
+        host = "n/a" if r["host_sent"] is None else str(r["host_sent"])
+        diff = "n/a" if r["diff"] is None else f"{r['diff']:+g}"
+        ok = {True: "yes", False: "**NO**", None: "unknown"}[r["within_tolerance"]]
+        if r["within_tolerance"] is None and r["host_sent"] is not None and not r["host_complete"]:
+            ok = "unknown (a host was unreachable)"
+        lines.append(f"| {r['metric']} | {arm} | {fs} | {host} | {r['host_source'] or 'n/a'} | {diff} | {ok} |")
+    lines.append("")
+    return lines
+
+
+PROVENANCE_TITLES = {"live": "LIVE TRAFFIC", "lab": "LAB SIMULATION", "planted": "PLANTED"}
+QUESTION = "Which ban makes SSH bots go away?"
+COLLECTING = "collecting data"
+
+
+def _primary(exp: dict) -> dict | None:
+    return next((m for m in exp.get("metrics", []) if m["role"] == "primary"), None)
+
+
+def table_rows(exp: dict) -> list[dict]:
+    """One row per arm with Flagsmith's values for the primary metric, formatted as text."""
+    m = _primary(exp) or {}
+    policies = exp.get("arm_policies") or {}
+    arms = sorted(set(exp.get("identities", {})) | set(policies), key=lambda v: (v != "control", v))
+    rows = []
+    for v in arms:
+        st = m.get("variants", {}).get(v)
+        returned = f"{int(st['sum'] or 0)}/{st['n']}" if st and st.get("n") else COLLECTING
+        if v == "control":
+            lift = interval = ctw = "baseline"
+        else:
+            inf = m.get("inference", {}).get(v)
+            if inf is None or inf.get("chance_to_win") is None:
+                lift = interval = ctw = COLLECTING
+            else:
+                lift = _signed_pct(inf["lift"])
+                interval = f"{_signed_pct(inf['ci_low'])} to {_signed_pct(inf['ci_high'])}"
+                ctw = _pct(inf["chance_to_win"])
+        ident = exp.get("identities", {}).get(v)
+        rows.append({"arm": arm_label(exp["key"], v), "policy": policies.get(v, "n/a"),
+                     "identities": COLLECTING if ident is None else str(ident), "returned": returned,
+                     "lift": lift, "interval": interval, "chance_to_win": ctw,
+                     "provenance": exp.get("provenance", "live")})
+    return rows
+
+
+def blog_table(shaped: dict) -> str:
+    """Markdown results table for a write-up: exactly Flagsmith's values for the primary metric."""
+    out: list[str] = []
+    for key in ORDER:
+        exp = shaped.get("experiments", {}).get(key)
+        if not exp:
+            continue
+        m = _primary(exp)
+        out += [f"**{exp['title']}**, `{m['name'] if m else 'bantime_returned'}` as Flagsmith reports it "
+                f"(results as of {exp.get('results_as_of') or 'never'})", ""]
+        out.append("| Arm | Policy JSON | Identities | Returned (sum/n) | Lift | 95% interval | Chance to win | Provenance |")
+        out.append("|---|---|---:|---:|---:|---|---:|---|")
+        for r in table_rows(exp):
+            out.append(f"| {r['arm']} | `{r['policy']}` | {r['identities']} | {r['returned']} | {r['lift']} | "
+                       f"{r['interval']} | {r['chance_to_win']} | {r['provenance']} |")
+        out.append("")
+    if not out:
+        out = ["_No experiments found in Flagsmith._", ""]
+    return "\n".join(out)
+
+
+def _x(s) -> str:
+    return (str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            .replace('"', "&quot;").replace("'", "&apos;"))
+
+
+def share_card(shaped: dict, label: str) -> str:
+    """Self-contained 1200x630 SVG of the first experiment's result table (system fonts only)."""
+    from bantime.results import provenance
+
+    prov = provenance(label)
+    title = PROVENANCE_TITLES[prov]
+    exps = shaped.get("experiments", {})
+    exp = next((exps[k] for k in ORDER if k in exps), None)
+    accent = {"live": "#1a7f37", "lab": "#9a6700", "planted": "#cf222e"}[prov]
+    sans = "system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif"
+    mono = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+    el = ['<?xml version="1.0" encoding="UTF-8"?>',
+          '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" '
+          'role="img" aria-labelledby="t d">',
+          f'<title id="t">{_x(QUESTION)} ({_x(title)})</title>',
+          f'<desc id="d">Bantime results as Flagsmith reports them. Data source: {_x(label)}.</desc>',
+          '<rect width="1200" height="630" fill="#ffffff"/>',
+          f'<rect x="0" y="0" width="1200" height="12" fill="{accent}"/>',
+          f'<text x="60" y="110" font-family="{sans}" font-size="76" font-weight="800" fill="{accent}">{_x(title)}</text>',
+          f'<text x="60" y="170" font-family="{sans}" font-size="40" font-weight="600" fill="#1f2328">{_x(QUESTION)}</text>']
+    if exp is None:
+        el.append(f'<text x="60" y="300" font-family="{sans}" font-size="34" fill="#59636e" font-style="italic">'
+                  f'{COLLECTING}: no experiment results in Flagsmith yet</text>')
+    else:
+        cols = [(60, "Arm"), (300, "Policy"), (640, "Identities"), (800, "Returned"), (950, "Lift"), (1060, "Chance to win")]
+        y = 240
+        el.append(f'<text x="60" y="{y - 30}" font-family="{sans}" font-size="20" fill="#59636e">'
+                  f'{_x(exp["title"])}: bantime_returned, results as of {_x(exp.get("results_as_of") or "never")}</text>')
+        for x, h in cols:
+            el.append(f'<text x="{x}" y="{y + 10}" font-family="{sans}" font-size="20" font-weight="700" fill="#1f2328">{h}</text>')
+        el.append(f'<rect x="60" y="{y + 24}" width="1080" height="2" fill="#d1d9e0"/>')
+        y += 72
+        for r in table_rows(exp)[:4]:
+            vals = [(r["arm"], sans, 24), (r["policy"], mono, 16), (r["identities"], sans, 24),
+                    (r["returned"], sans, 24), (r["lift"], sans, 24), (r["chance_to_win"], sans, 24)]
+            for (x, _h), (v, fam, size) in zip(cols, vals):
+                if v == COLLECTING:
+                    size, fill, style = 16, "#59636e", ' font-style="italic"'
+                else:
+                    fill, style = "#1f2328", ""
+                el.append(f'<text x="{x}" y="{y}" font-family="{fam}" font-size="{size}" fill="{fill}"{style}>{_x(v)}</text>')
+            y += 62
+    el.append(f'<text x="60" y="590" font-family="{sans}" font-size="20" fill="#59636e">Every number is copied from '
+              f'the Flagsmith experiment results. Data source: {_x(label)}.</text>')
+    el.append("</svg>")
+    return "\n".join(el) + "\n"

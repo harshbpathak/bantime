@@ -1,0 +1,24 @@
+[
+  {
+    "source": "host", "version": "0.1.0", "host_group": "production", "flag": "bantime_ssh_offender_policy",
+    "unit": "ip", "namespace": "", "mode": "experiment", "time_scale": 1.0,
+    "tarpit": {"open_sockets": 3, "peak_open_sockets": 6},
+    "event_delivery": {"queued": 1220, "delivered": 1210, "dropped_uncertain": 0, "dropped_rejected": 0,
+                       "dropped_overflow": 0, "retried_batches": 0,
+                       "by_event": {"knock": 900, "guess": 215, "returned": 61}},
+    "counters": {"events_sent": {"knock": 900, "guess": 215, "returned": 61}},
+    "per_arm_local": {
+      "ban_10m": {"identities": 60, "knocks": 600, "guesses": 120, "returned": 30},
+      "ban_24h": {"identities": 58, "knocks": 250, "guesses": 90, "returned": 20},
+      "tarpit": {"identities": 55, "knocks": 50, "guesses": 5, "returned": 11}
+    },
+    "independence": {"identities": 173, "networks": 90, "largest_network": 4},
+    "reachable": true, "name": "host 1"
+  },
+  {
+    "source": "host", "version": "0.1.0", "host_group": "aa", "flag": "bantime_ssh_offender_policy_aa",
+    "unit": "ip", "namespace": "aa", "tarpit": {"open_sockets": 0, "peak_open_sockets": 0},
+    "per_arm_local": {"control": {"identities": 10, "knocks": 4, "guesses": 1, "returned": 1}},
+    "reachable": true, "name": "host 2"
+  }
+]
