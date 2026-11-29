@@ -28,3 +28,6 @@ Thumbs.db
 FuturePlan.md
 deploy/flagsmith/admin-key
 deploy/flagsmith/admin-login.json
+
+# Claude Code local state and agent worktrees
+.claude/
