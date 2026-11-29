@@ -5,13 +5,24 @@
     uv run python lab/run.py attack          # run the attacker populations to completion
     uv run python lab/run.py report          # numbers from Flagsmith + host-side counts
     uv run python lab/run.py failsafe        # Flagsmith-down, trusted, tarpit-cap checks
-    uv run python lab/run.py killswitch on|off
+    uv run python lab/run.py killswitch on|off|status
     uv run python lab/run.py ship --variant ban_24h   # complete main experiment, ship on edge-1
     uv run python lab/run.py status
     uv run python lab/run.py down            # remove every lab container and the network
+    uv run python lab/run.py planted         # PLANTED positive control (see below)
+
+planted: a check that the instrument detects a real effect. Only the `reactive` bots attack
+(lab/attacker/bots.py, reactive_verdict): they leave for good after a long silent drop or a
+tarpit hang and keep returning after a 10-minute ban, judged only from what they see on the
+wire. The run uses its own Flagsmith environment (BT_PLANTED_ENVIRONMENT, default "Planted")
+in the lab project, so its experiment and identities never mix with the main lab run. Only
+edge-1 and edge-2 are started (no board). Every output is labelled PLANTED and goes to
+.run/lab/planted/; the README is never updated from it. Run `up` again afterwards to put the
+servers back on the main lab environment.
 
 Needs: Docker, a self-hosted Flagsmith with Experimentation on (default http://localhost:8000),
-and an organisation API key in BANTIME_ADMIN_KEY.
+and an organisation API key in BANTIME_ADMIN_KEY. The key reaches child processes and the
+board container only through that environment variable, never on a command line.
 """
 
 from __future__ import annotations
@@ -38,6 +49,14 @@ RUN = ROOT / ".run" / "lab"
 SALT = RUN / "salt"
 PROJECT = os.environ.get("BT_PROJECT", "bantime-lab")
 ENVIRONMENT = os.environ.get("BT_ENVIRONMENT", "Lab")
+PLANTED_ENVIRONMENT = os.environ.get("BT_PLANTED_ENVIRONMENT", "Planted")
+PLANTED_RUN = RUN / "planted"
+PLANTED_SERVERS = ["edge-1", "edge-2"]   # the main flag's hosts
+PLANTED_BOTS = ["reactive"]
+PLANTED_LABEL = "PLANTED positive control, lab simulation"
+PLANTED_NOTE = ("PLANTED: the only attackers are reactive bots built to leave for good after a long ban "
+                "or a tarpit hang and to keep returning after a 10-minute ban (lab/attacker/bots.py, "
+                "reactive_verdict), so this effect was put there on purpose to test detection. ")
 TRUSTED = "172.29.0.0/24"
 SERVERS = ["edge-1", "edge-2", "edge-aa", "edge-net"]
 BOTS = ["scanners", "returners", "workers", "admin"]
@@ -58,33 +77,43 @@ def admin_from_env(a) -> Admin:
     if not key:
         raise SystemExit(ui.error("set BANTIME_ADMIN_KEY to a Flagsmith organisation API key",
                                   "Flagsmith > Organisation settings > API keys > create (admin)"))
+    # Children (bantime report/killswitch, docker compose -> board) read it from here only.
+    os.environ["BANTIME_ADMIN_KEY"] = key
     return Admin(a.flagsmith, key)
 
 
-def host_stats(name: str) -> dict | None:
-    try:
-        r = compose("exec", "-T", name, "curl", "-s", "--max-time", "5", "http://127.0.0.1:9922/stats",
-                    check=False, capture=True, timeout=60)
-        return json.loads(r.stdout)
-    except (ValueError, subprocess.TimeoutExpired):
-        return None
+def host_stats(name: str, attempts: int = 2) -> dict | None:
+    """The host's /stats JSON via `docker compose exec`, or None. Never raises: one slow or
+    stopped host must not take down a report or an attack loop."""
+    for _ in range(attempts):
+        try:
+            r = compose("exec", "-T", name, "curl", "-s", "--max-time", "30", "http://127.0.0.1:9922/stats",
+                        check=False, capture=True, timeout=120)
+            st = json.loads(r.stdout)
+            if isinstance(st, dict):
+                return st
+        except (ValueError, subprocess.SubprocessError, OSError):
+            pass
+    return None
 
 
 # ---------------------------------------------------------------- steps
-def prepare(a) -> dict:
+def prepare(a, environment: str = ENVIRONMENT, which: tuple[str, ...] = ("main", "aa", "net24"),
+            label: str = "lab run", run_dir: Path = RUN) -> dict:
     """Fresh experiments in Flagsmith and the env files the containers read."""
     admin = admin_from_env(a)
+    run_dir.mkdir(parents=True, exist_ok=True)
     RUN.mkdir(parents=True, exist_ok=True)
     if not SALT.exists():
         write_salt(SALT)
     salt = SALT.read_text().strip()
-    ui.heading("Flagsmith: fresh lab experiments")
+    ui.heading(f"Flagsmith: fresh {label} experiments (environment {environment!r})")
     proj = admin.find_project(PROJECT)
     env = None
     if proj is not None:
-        env = next((e for e in admin.environments(proj["id"]) if e["name"] == ENVIRONMENT), None)
+        env = next((e for e in admin.environments(proj["id"]) if e["name"] == environment), None)
         if env is not None:
-            for flag in (provision.FLAG_MAIN, provision.FLAG_AA, provision.FLAG_NET):
+            for flag in (provision.SPECS[k].flag for k in which):
                 feat = admin.find_feature(proj["id"], flag)
                 if feat and (done := provision.complete_active(admin, env["api_key"], feat["id"])):
                     ui.info(f"completed previous {done['name']!r} (rolled back to control)")
@@ -93,9 +122,9 @@ def prepare(a) -> dict:
                 admin.set_enabled(env["api_key"], kill["id"], False)
     n = 1 + len([e for e in (admin.experiments(env["api_key"]) if proj and env else [])
                  if e["feature"]["name"] == provision.FLAG_MAIN])
-    res = provision.run_setup(admin, project_name=PROJECT, environment_name=ENVIRONMENT,
+    res = provision.run_setup(admin, project_name=PROJECT, environment_name=environment,
                               trusted_hashes=provision.trusted_net_hashes(load_salt(SALT), [TRUSTED]),
-                              start=True, run_label=f"lab run {n}", say=ui.ok)
+                              start=True, run_label=f"{label} {n}", which=which, say=ui.ok)
     hosts_env = {
         "BT_FLAGSMITH_URL": "http://host.docker.internal:8000" if "localhost" in a.flagsmith or "127.0.0.1" in a.flagsmith else a.flagsmith,
         "BT_ENV_KEY": res.server_key,
@@ -103,17 +132,17 @@ def prepare(a) -> dict:
         "BT_TIME_SCALE": str(a.time_scale),
         "BT_TRUSTED": TRUSTED,
     }
-    compose_env = {
-        "BT_ADMIN_KEY": admin.api_key,
+    compose_env = {  # no admin key here: the board gets it from the environment only
         "BT_TIME_SCALE": str(a.time_scale),
         "BT_ATTACK_SECONDS": str(a.attack_seconds),
         "BT_PROJECT": PROJECT,
-        "BT_ENVIRONMENT": ENVIRONMENT,
+        "BT_ENVIRONMENT": environment,
     }
     (LAB / "hosts.env").write_text("".join(f"{k}={v}\n" for k, v in hosts_env.items()))
     (LAB / ".env").write_text("".join(f"{k}={v}\n" for k, v in compose_env.items()))
-    (RUN / "run.json").write_text(json.dumps({"experiments": res.experiments, "time_scale": a.time_scale,
-                                              "started_epoch": int(time.time())}, indent=2))
+    (run_dir / "run.json").write_text(json.dumps({"experiments": res.experiments, "time_scale": a.time_scale,
+                                                  "environment": environment, "label": f"{label} {n}",
+                                                  "started_epoch": int(time.time())}, indent=2))
     return res.experiments
 
 
@@ -132,12 +161,16 @@ def build() -> None:
 
 def up(a) -> None:
     prepare(a)
+    start_servers(SERVERS, board=True)
+
+
+def start_servers(servers: list[str], board: bool) -> None:
     ui.heading("lab servers (sshd + fail2ban + nftables + Bantime via `bantime init`)")
     build()
-    compose("up", "-d", "--force-recreate", *SERVERS, "board")
+    compose("up", "-d", "--force-recreate", *servers, *(["board"] if board else []))
     deadline = time.time() + 400
     while time.time() < deadline:
-        r = compose("ps", "--format", "json", *SERVERS, capture=True)
+        r = compose("ps", "--format", "json", *servers, capture=True)
         rows = [json.loads(line) for line in r.stdout.splitlines() if line.strip()]
         if rows and all(x.get("Health") == "healthy" for x in rows):
             break
@@ -149,23 +182,24 @@ def up(a) -> None:
         time.sleep(3)
     else:
         raise SystemExit(ui.error("lab servers did not become healthy in 400 s (is Flagsmith answering?)", "python lab/run.py status"))
-    for s in SERVERS:
+    for s in servers:
         ui.ok(f"{s} ready")
-    ui.ok("board on http://localhost:8150 (lab simulation)")
+    if board:
+        ui.ok("board on http://localhost:8150 (lab simulation)")
 
 
-def attack(a) -> None:
+def attack(a, bots: list[str] = BOTS, profile: str = "attack") -> None:
     hour = 3600 / a.time_scale
-    ui.heading(f"attack: {a.attack_seconds:g} s of scripted bots (LAB: one real hour = {hour:g} s, "
-               f"24 h return window = {86400 / a.time_scale:g} s)")
+    ui.heading(f"attack: {a.attack_seconds:g} s of scripted bots: {', '.join(bots)} (LAB: one real hour = "
+               f"{hour:g} s, 24 h return window = {86400 / a.time_scale:g} s)")
     os.environ["BT_HOST_OFFSET"] = str(a.wave * 50)  # each wave: fresh addresses in the same /24s
-    compose("--profile", "attack", "up", "-d", "--force-recreate", *BOTS)
+    compose("--profile", profile, "up", "-d", "--force-recreate", *bots)
     t0 = time.time()
     while True:
         time.sleep(20)
-        r = compose("ps", "--format", "json", "--status", "running", *BOTS, capture=True, check=False)
+        r = compose("ps", "--format", "json", "--status", "running", *bots, capture=True, check=False)
         running = [json.loads(line)["Service"] for line in r.stdout.splitlines() if line.strip()]
-        st = host_stats("edge-1") or {}
+        st = host_stats("edge-1", attempts=1) or {}
         arms = st.get("per_arm_local") or {}
         ev = (st.get("counters") or {}).get("events_sent") or {}
         print(f"  t+{time.time() - t0:4.0f}s  edge-1 enrolled {sum(v['identities'] for v in arms.values()):3d} "
@@ -174,47 +208,59 @@ def attack(a) -> None:
         if not running:
             break
         if time.time() - t0 > a.attack_seconds + 240:
-            compose("--profile", "attack", "stop", *BOTS, check=False)
+            compose("--profile", profile, "stop", *bots, check=False)
             break
-    for b in BOTS:
+    for b in bots:
         tail = compose("logs", "--no-log-prefix", "--tail", "1", b, capture=True, check=False).stdout.strip()
         ui.info(f"{b}: {tail}")
     ui.info("letting watchers flush their last events ...")
     time.sleep(12)
 
 
-def collect_hosts() -> list[dict]:
-    out = []
-    for s in SERVERS:
+def collect_hosts(servers: list[str] = SERVERS) -> tuple[list[dict], list[str]]:
+    """Stats from every host that answers, plus the names of those that did not."""
+    out, missing = [], []
+    for s in servers:
         st = host_stats(s)
         if st:
             st["name"] = s
             out.append(st)
-    return out
+        else:
+            missing.append(s)
+            ui.warn(f"{s}: stats probe failed; the report goes on without its host-side counts")
+    return out, missing
 
 
-def report(a) -> None:
+def report(a, environment: str = ENVIRONMENT, run_dir: Path = RUN, servers: list[str] = SERVERS,
+           label: str = "lab simulation", prefix: str = "", allow_readme: bool = True) -> None:
     admin = admin_from_env(a)
-    hosts = collect_hosts()
-    RUN.mkdir(parents=True, exist_ok=True)
-    (RUN / "hosts.json").write_text(json.dumps(hosts, indent=2))
-    note = LAB_NOTE.format(h=3600 / a.time_scale)
-    cmd = [sys.executable, "-m", "bantime", "report", "--flagsmith-url", a.flagsmith, "--api-key", admin.api_key,
-           "--project", PROJECT, "--environment", ENVIRONMENT, "--label", "lab simulation", "--note", note,
-           "--hosts-file", str(RUN / "hosts.json"), "--out", str(RUN / "report"), "--wait", "900"]
+    hosts, missing = collect_hosts(servers)
+    run_dir.mkdir(parents=True, exist_ok=True)
+    (run_dir / "hosts.json").write_text(json.dumps(hosts, indent=2))
+    note = prefix + LAB_NOTE.format(h=3600 / a.time_scale)
+    if missing:
+        note += f" Host-side counts are missing for {', '.join(missing)} (stats probe failed)."
+    # The admin key goes to the child through BANTIME_ADMIN_KEY (set by admin_from_env), not argv.
+    cmd = [sys.executable, "-m", "bantime", "report", "--flagsmith-url", a.flagsmith,
+           "--project", PROJECT, "--environment", environment, "--label", label, "--note", note,
+           "--hosts-file", str(run_dir / "hosts.json"), "--out", str(run_dir / "report"), "--wait", "900"]
     if not a.no_refresh:
         cmd.append("--refresh")
     if a.update_readme:
-        cmd += ["--update-readme", str(ROOT / "README.md")]
+        if allow_readme:
+            cmd += ["--update-readme", str(ROOT / "README.md")]
+        else:
+            ui.warn("--update-readme ignored: planted results never go into the README's lab block")
     sh(*cmd, check=True)
     proj = admin.find_project(PROJECT)
-    env = next(e for e in admin.environments(proj["id"]) if e["name"] == ENVIRONMENT)
-    run = json.loads((RUN / "run.json").read_text())
+    env = next(e for e in admin.environments(proj["id"]) if e["name"] == environment)
+    run = json.loads((run_dir / "run.json").read_text())
     eid = run["experiments"]["main"]["id"]
-    raw = {"results": admin.computed(env["api_key"], eid, "results"),
+    raw = {"data_source": label,
+           "results": admin.computed(env["api_key"], eid, "results"),
            "exposures": admin.computed(env["api_key"], eid, "exposures")}
-    (RUN / "flagsmith-main-raw.json").write_text(json.dumps(raw, indent=2))
-    ui.heading(f"LAB SIMULATION: Flagsmith's results endpoint for the main experiment (id {eid}), verbatim")
+    (run_dir / "flagsmith-main-raw.json").write_text(json.dumps(raw, indent=2))
+    ui.heading(f"{label.upper()}: Flagsmith's results endpoint for the main experiment (id {eid}), verbatim")
     print(json.dumps(raw["results"], indent=2))
 
 
@@ -282,8 +328,9 @@ print(json.dumps({'opened': len(socks), 'held': len(socks) - cut, 'cut': cut, 'p
 
 
 def killswitch(a) -> None:
+    admin_from_env(a)  # checks the key and exports it as BANTIME_ADMIN_KEY for the child
     sh(sys.executable, "-m", "bantime", "killswitch", a.state, "--flagsmith-url", a.flagsmith,
-       "--api-key", admin_from_env(a).api_key, "--project", PROJECT, "--environment", ENVIRONMENT)
+       "--project", PROJECT, "--environment", ENVIRONMENT)
 
 
 def ship(a) -> None:
@@ -312,13 +359,26 @@ def ship(a) -> None:
 def status(a) -> None:
     compose("ps", check=False)
     for s in SERVERS:
-        st = host_stats(s)
+        st = host_stats(s, attempts=1)
         if st:
             print(s, json.dumps({k: st.get(k) for k in ("per_arm_local", "decisions", "killswitch")}))
 
 
 def down(a) -> None:
-    compose("--profile", "attack", "down", "--remove-orphans", "-t", "3", check=False)
+    compose("--profile", "attack", "--profile", "planted", "down", "--remove-orphans", "-t", "3", check=False)
+
+
+def planted(a) -> None:
+    """Positive control on its own environment: reactive bots only, PLANTED report."""
+    a.attack_seconds = a.planted_seconds
+    a.wave = 0
+    compose("--profile", "attack", "--profile", "planted", "stop", *BOTS, *PLANTED_BOTS, check=False)
+    prepare(a, environment=PLANTED_ENVIRONMENT, which=("main",), label="planted run", run_dir=PLANTED_RUN)
+    start_servers(PLANTED_SERVERS, board=False)
+    attack(a, bots=PLANTED_BOTS, profile="planted")
+    report(a, environment=PLANTED_ENVIRONMENT, run_dir=PLANTED_RUN, servers=PLANTED_SERVERS,
+           label=PLANTED_LABEL, prefix=PLANTED_NOTE, allow_readme=False)
+    ui.info(f"PLANTED outputs in {PLANTED_RUN}; run `lab/run.py up` to put the servers back on the main lab")
 
 
 def demo(a) -> None:
@@ -330,18 +390,28 @@ def demo(a) -> None:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("step", choices=["demo", "up", "attack", "report", "failsafe", "killswitch", "ship", "status", "down"])
-    ap.add_argument("state", nargs="?", choices=["on", "off", "status"])
-    ap.add_argument("--flagsmith", default=os.environ.get("BANTIME_FLAGSMITH_URL", "http://localhost:8000"))
-    ap.add_argument("--admin-key")
-    ap.add_argument("--time-scale", type=float, default=float(os.environ.get("BT_TIME_SCALE", 360)))
-    ap.add_argument("--attack-seconds", type=float, default=float(os.environ.get("BT_ATTACK_SECONDS", 480)))
+    ap = argparse.ArgumentParser(prog="lab/run.py", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("step", choices=["demo", "up", "attack", "report", "failsafe", "killswitch", "ship",
+                                     "status", "down", "planted"], help="what to run (see above)")
+    ap.add_argument("state", nargs="?", choices=["on", "off", "status"], help="for killswitch only")
+    ap.add_argument("--flagsmith", default=os.environ.get("BANTIME_FLAGSMITH_URL", "http://localhost:8000"),
+                    help="Flagsmith base URL (default $BANTIME_FLAGSMITH_URL or %(default)s)")
+    ap.add_argument("--admin-key", help="organisation API key; prefer $BANTIME_ADMIN_KEY "
+                                        "(a flag is visible in process lists)")
+    ap.add_argument("--time-scale", type=float, default=float(os.environ.get("BT_TIME_SCALE", 360)),
+                    help="one real hour = 3600/N seconds (default $BT_TIME_SCALE or %(default)g)")
+    ap.add_argument("--attack-seconds", type=float, default=float(os.environ.get("BT_ATTACK_SECONDS", 480)),
+                    help="seconds each attack wave runs (default $BT_ATTACK_SECONDS or %(default)g)")
+    ap.add_argument("--planted-seconds", type=float, default=float(os.environ.get("BT_PLANTED_SECONDS", 600)),
+                    help="planted: seconds the reactive bots run; must cover their start spread, the 24 lab "
+                         "hour window and one return interval (default $BT_PLANTED_SECONDS or %(default)g)")
     ap.add_argument("--variant", default="ban_24h", help="for ship: control, ban_24h or tarpit")
-    ap.add_argument("--no-refresh", action="store_true")
+    ap.add_argument("--no-refresh", action="store_true",
+                    help="report: read results without asking Flagsmith to recompute")
     ap.add_argument("--wave", type=int, default=0, help="attack: 1, 2, ... uses new source addresses")
     ap.add_argument("--waves", type=int, default=2, help="demo: how many attack waves (each adds fresh addresses)")
-    ap.add_argument("--update-readme", action="store_true", help="write the lab results block into README.md")
+    ap.add_argument("--update-readme", action="store_true", help="report/demo: write the lab results block into README.md (never for planted)")
     a = ap.parse_args()
     if a.step == "killswitch" and not a.state:
         ap.error("killswitch needs on, off or status")

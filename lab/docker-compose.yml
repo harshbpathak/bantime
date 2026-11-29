@@ -4,6 +4,7 @@
 #
 # Driven by lab/run.py (it writes lab/.env with the Flagsmith keys and the fleet salt):
 #   python lab/run.py demo        # up, attack, report
+#   python lab/run.py planted     # positive control: reactive bots on their own experiments
 #   python lab/run.py down        # tear down
 name: bantime
 
@@ -72,7 +73,9 @@ services:
         --note "Scripted bots in docker; one real hour = 3600/$$BT_TIME_SCALE seconds. These numbers say nothing about real attackers."
         --port 8150
     environment:
-      BANTIME_ADMIN_KEY: "${BT_ADMIN_KEY}"
+      # No value here: compose passes BANTIME_ADMIN_KEY through from the environment of the
+      # `docker compose` process (lab/run.py sets it), so the key is never written to lab/.env.
+      BANTIME_ADMIN_KEY:
       BT_PROJECT: "${BT_PROJECT:-bantime-lab}"
       BT_ENVIRONMENT: "${BT_ENVIRONMENT:-Lab}"
       BT_TIME_SCALE: "${BT_TIME_SCALE:-360}"
@@ -110,3 +113,15 @@ services:
               --targets, "172.29.0.11,172.29.0.12,172.29.0.13,172.29.0.14",
               --time-scale, "${BT_TIME_SCALE:-360}", --duration, "${BT_ATTACK_SECONDS:-480}"]
     networks: { labnet: { ipv4_address: 172.29.0.50 } }
+
+  # ---- PLANTED POSITIVE CONTROL (profile "planted", started only by `lab/run.py planted`) ----
+  # Reactive returners whose return behaviour depends on what they see on the wire (see
+  # bots.py, reactive_verdict). Main-flag hosts only; their own /24s (172.29.205-244).
+  reactive:
+    <<: *bot
+    profiles: ["planted"]
+    command: [--behaviour, reactive, --pool, "172.29.205.0/24x40:8",
+              --targets, "172.29.0.11,172.29.0.12",
+              --time-scale, "${BT_TIME_SCALE:-360}", --duration, "${BT_ATTACK_SECONDS:-480}", --spread, "60", --timeout, "12",
+              --return-every, "8", --concurrency, "64", --seed, "14"]
+    networks: { labnet: { ipv4_address: 172.29.0.24 } }

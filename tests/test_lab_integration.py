@@ -54,14 +54,13 @@ def test_doctor_passes_on_every_lab_host():
 
 def test_real_fail2ban_trip_enrols_and_applies_policy():
     """Five wrong passwords from a fresh address trip the real jail; the real hook asks Flagsmith."""
-    src = "172.29.251.7"
+    src = "172.29.251.10"   # build_pool("172.29.251.0/24x1:1") puts the only address at .10
     dc("run", "--rm", "--no-deps", "-T", "scanners", "--behaviour", "scanner", "--pool", "172.29.251.0/24x1:1",
        "--targets", "172.29.0.11", "--spread", "0", "--guesses", "6", "--duration", "40", timeout=180)
     time.sleep(3)
     ban, tarpit = nft_set("edge-1", "ban4"), nft_set("edge-1", "tarpit4")
-    alias = "172.29.251.10"   # build_pool puts the first address at .10
-    assert alias in ban or alias in tarpit, (ban, tarpit)
-    log = ex("edge-1", "sh", "-c", "grep -c 'Ban 172.29.251.10' /var/log/fail2ban.log || true").stdout.strip()
+    assert src in ban or src in tarpit, (ban, tarpit)
+    log = ex("edge-1", "sh", "-c", f"grep -c 'Ban {src}' /var/log/fail2ban.log || true").stdout.strip()
     assert int(log or 0) >= 1
     st = stats("edge-1")
     assert sum(v["identities"] for v in st["per_arm_local"].values()) >= 1
@@ -107,7 +106,7 @@ def test_kill_switch_reverts_every_host():
     key = os.environ.get("BANTIME_ADMIN_KEY")
     if not key:
         pytest.skip("BANTIME_ADMIN_KEY not set")
-    base = ["uv", "run", "bantime", "killswitch", "--project", "bantime-lab", "--environment", "Lab", "--api-key", key]
+    base = ["uv", "run", "bantime", "killswitch", "--project", "bantime-lab", "--environment", "Lab"]  # key comes from BANTIME_ADMIN_KEY
     # put one address in the tarpit set on edge-1 first
     ex("edge-1", "nft", "add", "element", "inet", "bantime", "tarpit4", "{ 172.29.253.3 timeout 600s }")
     subprocess.run(base + ["on"], check=True, capture_output=True, timeout=60)
