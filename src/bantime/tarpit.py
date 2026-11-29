@@ -11,6 +11,11 @@ Safety limits so it cannot exhaust the host:
   a small socket send buffer per connection, as endlessh does
 
 It writes counters (never addresses) to a JSON status file for the watcher and the board.
+
+The listener is bound to all addresses (nft's redirect delivers to the address the packet came
+in on), so only the `inet bantime` table keeps ordinary clients off it. A guard checks every
+`guard_interval` seconds that the table exists, closes the listener while it is absent and
+reopens it when it is back; held connections are left alone.
 """
 
 from __future__ import annotations
@@ -89,7 +94,8 @@ class TarpitStats:
 class Tarpit:
     def __init__(self, *, bind: str = "0.0.0.0", port: int = 2222, max_clients: int = 1024,
                  max_per_source: int = 16, delay: float = 10.0, line_max: int = 32,
-                 status_file: str | None = None, seed: int | None = None):
+                 status_file: str | None = None, seed: int | None = None,
+                 guard=None, guard_interval: float = 10.0):
         self.bind = bind
         self.port = port
         self.max_clients = fd_capped(max_clients)
@@ -102,6 +108,10 @@ class Tarpit:
         self._rng = random.Random(seed)
         self._next_id = 0
         self._server: asyncio.base_events.Server | None = None
+        # guard() -> bool: True while the nft table that fronts the tarpit exists. None: no guard.
+        self.guard = guard
+        self.guard_interval = guard_interval
+        self._stopped = asyncio.Event()
 
     async def handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         peer = writer.get_extra_info("peername")
@@ -152,8 +162,14 @@ class Tarpit:
             except Exception:  # noqa: BLE001 - closing a dead transport must never raise out
                 pass
 
+    @property
+    def listening(self) -> bool:
+        return self._server is not None and self._server.is_serving()
+
     def snapshot(self) -> dict:
-        return self.stats.snapshot(self.max_clients, self.max_per_source)
+        snap = self.stats.snapshot(self.max_clients, self.max_per_source)
+        snap["listening"] = self.listening
+        return snap
 
     def write_status(self) -> None:
         if not self.status_file:
@@ -176,27 +192,76 @@ class Tarpit:
         self._server = await asyncio.start_server(self.handle, self.bind, self.port, backlog=512,
                                                   reuse_address=True, limit=1024)
 
-    async def serve_forever(self) -> None:
-        await self.start()
-        log.info("tarpit listening on %s:%d (max %d clients, %d per source, a line every %.1fs)",
-                 self.bind, self.port, self.max_clients, self.max_per_source, self.delay)
-        status = asyncio.create_task(self._status_loop())
+    async def check_guard(self) -> bool:
+        """Run the guard once; close or reopen the listener to match. Returns the guard's answer.
+
+        A guard that raises counts as the table being absent (fail closed)."""
+        if self.guard is None:
+            return True
         try:
+            present = bool(await asyncio.to_thread(self.guard))
+        except Exception as exc:  # noqa: BLE001
+            log.warning("cannot check the nft table (%s); treating it as absent", exc)
+            present = False
+        if not present and self.listening:
+            log.warning("table inet bantime is gone: the tarpit stops listening until it is back")
             assert self._server is not None
-            async with self._server:
-                await self._server.serve_forever()
+            self._server.close()   # stops accepting; held connections stay held
+        elif present and not self.listening:
+            await self.start()
+            log.info("table inet bantime is present: the tarpit listens on %s:%d", self.bind, self.port)
+        return present
+
+    async def _guard_loop(self) -> None:
+        while True:
+            await asyncio.sleep(self.guard_interval)
+            try:
+                await self.check_guard()
+            except OSError as exc:  # e.g. the port could not be bound again; retry next round
+                log.warning("tarpit guard: %s", exc)
+
+    async def serve_forever(self) -> None:
+        if self.guard is None:
+            await self.start()
+        elif not await self.check_guard():
+            log.warning("table inet bantime is not loaded: the tarpit waits for it before listening")
+        if self.listening:
+            log.info("tarpit listening on %s:%d (max %d clients, %d per source, a line every %.1fs)",
+                     self.bind, self.port, self.max_clients, self.max_per_source, self.delay)
+        tasks = [asyncio.create_task(self._status_loop())]
+        if self.guard is not None:
+            tasks.append(asyncio.create_task(self._guard_loop()))
+        try:
+            await self._stopped.wait()
         finally:
-            status.cancel()
+            for t in tasks:
+                t.cancel()
+            if self._server:
+                self._server.close()
 
     async def stop(self) -> None:
+        self._stopped.set()
         if self._server:
             self._server.close()
-            await self._server.wait_closed()
+
+
+_LOOPBACK = {"127.0.0.1", "::1", "localhost"}
+
+
+def table_guard(bind: str):
+    """The guard for a real host: whether `inet bantime` exists. None for a loopback bind,
+    which nothing outside the host can reach anyway."""
+    if bind in _LOOPBACK:
+        return None
+    from bantime.nft import Nft
+
+    return Nft().table_exists
 
 
 def run(cfg) -> None:
     t = Tarpit(bind=cfg.tarpit.bind, port=cfg.tarpit.port, max_clients=cfg.tarpit.max_clients,
                max_per_source=cfg.tarpit.max_per_source, delay=cfg.tarpit.delay,
                line_max=cfg.tarpit.line_max,
-               status_file=str(Path(cfg.watcher.status_file).with_name("tarpit.json")))
+               status_file=str(Path(cfg.watcher.status_file).with_name("tarpit.json")),
+               guard=table_guard(cfg.tarpit.bind))
     asyncio.run(t.serve_forever())

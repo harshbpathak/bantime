@@ -143,7 +143,7 @@ def test_status_file_has_counters_and_no_addresses(cfg, hasher, tmp_path):
     assert st["source"] == "host" and st["counters"]["knocks_seen"] == 2
     assert st["counters"]["events_sent"] == {"knock": 1, "guess": 1, "returned": 0}
     assert st["per_arm_local"]["tarpit"]["identities"] == 1 and st["nft"]["ban4"] == 1
-    assert st["killswitch"] == {"on": False, "checked_at_age": None, "error": None}
+    assert st["killswitch"] == {"on": False, "checked_at_age": None, "error": None, "stale_seconds": None}
     for a in (ip, "203.0.113.66", "198.51.100", "203.0.113"):
         assert a not in raw
     assert not (tmp_path / "agent.tmp").exists()

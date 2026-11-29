@@ -14,6 +14,7 @@ Custom events (knock, guess, returned) go through the SDK's event processor.
 from __future__ import annotations
 
 import logging
+import time
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -110,6 +111,10 @@ class SdkGateway:
             # (fail2ban kills the action after 60 s). Later background refreshes are off the ban
             # path, so allow a slow Flagsmith time to answer.
             self.client.request_timeout_seconds = max(30, int(round(timeout)))
+        # When the environment document was last fetched successfully (local mode only).
+        self.document_refreshed_at: float | None = None
+        if self.local:
+            self._track_document_refresh()
         self._session = requests.Session()
         # Custom events go through an at-most-once sender (see events.py); exposures stay on the SDK.
         self.sender = None
@@ -142,6 +147,25 @@ class SdkGateway:
             if name:
                 flags[name] = FlagResult(exists=True, enabled=bool(f.get("enabled")), value=f.get("feature_state_value"))
         return IdentitySnapshot(traits=traits, flags=flags)
+
+    def _track_document_refresh(self) -> None:
+        """Keep `document_refreshed_at` current. The SDK records no fetch time (its
+        `_environment_updated_at` is when the document last changed on the server), but each
+        successful fetch replaces `client._local_evaluation`, and its polling thread calls
+        `client.update_environment()` by attribute, so wrapping that method is enough."""
+        if self.client._local_evaluation is not None:
+            self.document_refreshed_at = time.time()
+        orig = getattr(self.client, "update_environment", None)
+        if orig is None:
+            return
+
+        def update_environment() -> None:
+            before = self.client._local_evaluation
+            orig()
+            if self.client._local_evaluation is not None and self.client._local_evaluation is not before:
+                self.document_refreshed_at = time.time()
+
+        self.client.update_environment = update_environment
 
     @property
     def document_loaded(self) -> bool | None:

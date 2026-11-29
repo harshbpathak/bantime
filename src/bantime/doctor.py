@@ -58,11 +58,13 @@ def run(cfg) -> int:
 
     ui.heading("nftables")
     n = nftmod.Nft()
+    table_ok = False
     if shutil.which("nft") is None:
         bad("nft not installed", "apt install nftables")
     elif not n.table_exists():
         bad("table inet bantime is not loaded", "bantime firewall apply")
     else:
+        table_ok = True
         counts = n.counts()
         ui.ok(f"table inet bantime loaded; banned {counts['ban4'] + max(counts['ban6'], 0)}, "
               f"tarpitted {counts['tarpit4'] + max(counts['tarpit6'], 0)}")
@@ -83,6 +85,10 @@ def run(cfg) -> int:
     try:
         with socket.create_connection(("127.0.0.1", cfg.tarpit.port), timeout=2):
             ui.ok(f"listening on port {cfg.tarpit.port}")
+            if not table_ok and cfg.tarpit.bind in ("0.0.0.0", "::", ""):
+                ui.warn(f"the tarpit listens on all addresses ({cfg.tarpit.bind or '*'}:{cfg.tarpit.port}) but table "
+                        "inet bantime is not loaded, so anyone can connect to it (it stops listening within "
+                        "10 s of the table going away); run `bantime firewall apply`")
     except OSError as exc:
         bad(f"tarpit not reachable on 127.0.0.1:{cfg.tarpit.port} ({exc})", "systemctl restart bantime-tarpit")
 
@@ -106,6 +112,7 @@ def run(cfg) -> int:
         bad("watcher not running (no status file)", "systemctl start bantime-watch")
 
     ui.heading("Flagsmith")
+    gw = None
     try:
         from bantime.gateway import from_config
 
@@ -143,10 +150,15 @@ def run(cfg) -> int:
             ui.warn("kill switch is ON: this host applies the stock ban and enrols nobody")
         else:
             ui.ok("kill switch is off")
-        gw.close()
     except Exception as exc:  # noqa: BLE001
         bad(f"cannot reach Flagsmith at {cfg.flagsmith.api_url}: {exc.__class__.__name__}: {exc}",
             "check the URL and the server-side environment key; until then every offender gets the stock ban")
+    finally:
+        if gw is not None:
+            try:
+                gw.close()
+            except Exception:  # noqa: BLE001 - a failed close must not hide the result
+                pass
 
     print()
     if failures:

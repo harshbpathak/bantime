@@ -216,3 +216,21 @@ def test_every_failure_is_counted(host, capsys):
     os.remove(tmp / "agent.json")
     rc, out = run(cfg, capsys)
     assert rc == 1 and "3 problem(s) found" in out
+
+
+def test_flagsmith_client_is_closed_even_when_the_check_fails(host, capsys):
+    cfg, state, _ = host
+    state["env"] = ConnectionError("refused")
+    rc, _out = run(cfg, capsys)
+    assert rc == 1 and state["gw"].closed is True     # was skipped when the check raised
+
+
+def test_tarpit_on_all_addresses_without_the_table_warns(host, capsys):
+    cfg, _, _ = host
+    DoctorNft.exists = False
+    cfg.tarpit.bind = "0.0.0.0"
+    _rc, out = run(cfg, capsys)
+    assert "anyone can connect to it" in out
+    DoctorNft.exists = True
+    _rc, out = run(cfg, capsys)
+    assert "anyone can connect to it" not in out
