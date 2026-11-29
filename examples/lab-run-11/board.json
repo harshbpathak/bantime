@@ -1,0 +1,449 @@
+{
+  "version": "0.1.0",
+  "data_source": "lab simulation, lab run 11",
+  "note": "Scripted bots in Docker, time compressed (1 real hour = 10 s). Identities and returns as recorded in the README from Flagsmith's results; knock and guess sums omitted (inflated).",
+  "generated_epoch": 1795951231,
+  "mode": "snapshot",
+  "snapshot_of": {
+    "label": "lab simulation, lab run 11",
+    "generated_epoch": 1795951231,
+    "results_as_of": {
+      "main": null,
+      "aa": null,
+      "net24": null
+    }
+  },
+  "provenance": "lab",
+  "thresholds": {
+    "min_identities_per_arm": 50,
+    "min_conversions": 5,
+    "win_probability": 0.95
+  },
+  "reconciliation_tolerance": {
+    "absolute": 2,
+    "relative": 0.01,
+    "rule": "abs(diff) <= max(absolute, relative * host_sent)"
+  },
+  "experiments": {
+    "main": {
+      "key": "main",
+      "title": "Main experiment (unit: one IP)",
+      "flag": "bantime_ssh_offender_policy",
+      "experiment_id": null,
+      "name": null,
+      "status": null,
+      "started_at": null,
+      "ended_at": null,
+      "rollout_decision": null,
+      "rollout_variant": null,
+      "arm_labels": {
+        "control": "ban_10m (control)",
+        "ban_24h": "ban_24h",
+        "tarpit": "tarpit"
+      },
+      "results_as_of": null,
+      "results_is_final": null,
+      "results_last_error_at": null,
+      "exposures_as_of": null,
+      "excluded_identities": null,
+      "exposures_timeseries": [],
+      "identities": {
+        "control": 115,
+        "ban_24h": 124,
+        "tarpit": 113
+      },
+      "srm_p_value": null,
+      "metrics": [
+        {
+          "metric_id": null,
+          "name": "bantime_returned",
+          "role": "primary",
+          "aggregation": "occurrence",
+          "direction": "lower_is_better",
+          "expected_direction": "decrease",
+          "variants": {
+            "control": {
+              "n": 115,
+              "sum": 3,
+              "mean": 0.02608695652173913
+            },
+            "ban_24h": {
+              "n": 124,
+              "sum": 2,
+              "mean": 0.016129032258064516
+            },
+            "tarpit": {
+              "n": 113,
+              "sum": 0,
+              "mean": 0.0
+            }
+          },
+          "inference": {
+            "ban_24h": null,
+            "tarpit": null
+          },
+          "conversions_timeseries": null
+        }
+      ],
+      "arm_policies": {
+        "control": "{\"mode\": \"ban\", \"seconds\": 600}",
+        "ban_24h": "{\"mode\": \"ban\", \"seconds\": 86400}",
+        "tarpit": "{\"mode\": \"tarpit\", \"seconds\": 86400}"
+      },
+      "provenance": "lab",
+      "reconciliation": [
+        {
+          "metric": "bantime_returned",
+          "event": "returned",
+          "arm": "control",
+          "basis": "per_arm",
+          "flagsmith_sum": 3,
+          "host_sent": null,
+          "host_source": null,
+          "hosts_reporting": 0,
+          "host_complete": true,
+          "diff": null,
+          "within_tolerance": null
+        },
+        {
+          "metric": "bantime_returned",
+          "event": "returned",
+          "arm": "ban_24h",
+          "basis": "per_arm",
+          "flagsmith_sum": 2,
+          "host_sent": null,
+          "host_source": null,
+          "hosts_reporting": 0,
+          "host_complete": true,
+          "diff": null,
+          "within_tolerance": null
+        },
+        {
+          "metric": "bantime_returned",
+          "event": "returned",
+          "arm": "tarpit",
+          "basis": "per_arm",
+          "flagsmith_sum": 0,
+          "host_sent": null,
+          "host_source": null,
+          "hosts_reporting": 0,
+          "host_complete": true,
+          "diff": null,
+          "within_tolerance": null
+        },
+        {
+          "metric": "bantime_returned",
+          "event": "returned",
+          "arm": "all",
+          "basis": "all_arms",
+          "flagsmith_sum": 5,
+          "host_sent": null,
+          "host_source": null,
+          "hosts_reporting": 0,
+          "host_complete": true,
+          "diff": null,
+          "within_tolerance": null
+        }
+      ],
+      "reconciliation_tolerance": {
+        "absolute": 2,
+        "relative": 0.01,
+        "rule": "abs(diff) <= max(absolute, relative * host_sent)"
+      }
+    },
+    "aa": {
+      "key": "aa",
+      "title": "A/A check (two identical 10-minute bans)",
+      "flag": "bantime_ssh_offender_policy_aa",
+      "experiment_id": null,
+      "name": null,
+      "status": null,
+      "started_at": null,
+      "ended_at": null,
+      "rollout_decision": null,
+      "rollout_variant": null,
+      "arm_labels": {
+        "control": "ban_10m (A, control)",
+        "ban_10m_b": "ban_10m (B)"
+      },
+      "results_as_of": null,
+      "results_is_final": null,
+      "results_last_error_at": null,
+      "exposures_as_of": null,
+      "excluded_identities": null,
+      "exposures_timeseries": [],
+      "identities": {
+        "control": 47,
+        "ban_10m_b": 58
+      },
+      "srm_p_value": null,
+      "metrics": [
+        {
+          "metric_id": null,
+          "name": "bantime_returned",
+          "role": "primary",
+          "aggregation": "occurrence",
+          "direction": "lower_is_better",
+          "expected_direction": "decrease",
+          "variants": {
+            "control": {
+              "n": 47,
+              "sum": 2,
+              "mean": 0.0425531914893617
+            },
+            "ban_10m_b": {
+              "n": 58,
+              "sum": 3,
+              "mean": 0.05172413793103448
+            }
+          },
+          "inference": {
+            "ban_10m_b": null
+          },
+          "conversions_timeseries": null
+        }
+      ],
+      "arm_policies": {
+        "control": "{\"mode\": \"ban\", \"seconds\": 600}",
+        "ban_10m_b": "{\"mode\": \"ban\", \"seconds\": 600}"
+      },
+      "provenance": "lab",
+      "reconciliation": [
+        {
+          "metric": "bantime_returned",
+          "event": "returned",
+          "arm": "control",
+          "basis": "per_arm",
+          "flagsmith_sum": 2,
+          "host_sent": null,
+          "host_source": null,
+          "hosts_reporting": 0,
+          "host_complete": true,
+          "diff": null,
+          "within_tolerance": null
+        },
+        {
+          "metric": "bantime_returned",
+          "event": "returned",
+          "arm": "ban_10m_b",
+          "basis": "per_arm",
+          "flagsmith_sum": 3,
+          "host_sent": null,
+          "host_source": null,
+          "hosts_reporting": 0,
+          "host_complete": true,
+          "diff": null,
+          "within_tolerance": null
+        },
+        {
+          "metric": "bantime_returned",
+          "event": "returned",
+          "arm": "all",
+          "basis": "all_arms",
+          "flagsmith_sum": 5,
+          "host_sent": null,
+          "host_source": null,
+          "hosts_reporting": 0,
+          "host_complete": true,
+          "diff": null,
+          "within_tolerance": null
+        }
+      ],
+      "reconciliation_tolerance": {
+        "absolute": 2,
+        "relative": 0.01,
+        "rule": "abs(diff) <= max(absolute, relative * host_sent)"
+      }
+    },
+    "net24": {
+      "key": "net24",
+      "title": "/24 check (unit: one /24 network)",
+      "flag": "bantime_ssh_offender_policy_net24",
+      "experiment_id": null,
+      "name": null,
+      "status": null,
+      "started_at": null,
+      "ended_at": null,
+      "rollout_decision": null,
+      "rollout_variant": null,
+      "arm_labels": {
+        "control": "ban_10m (control)",
+        "ban_24h": "ban_24h",
+        "tarpit": "tarpit"
+      },
+      "results_as_of": null,
+      "results_is_final": null,
+      "results_last_error_at": null,
+      "exposures_as_of": null,
+      "excluded_identities": null,
+      "exposures_timeseries": [],
+      "identities": {
+        "control": 8,
+        "ban_24h": 7,
+        "tarpit": 9
+      },
+      "srm_p_value": null,
+      "metrics": [
+        {
+          "metric_id": null,
+          "name": "bantime_returned",
+          "role": "primary",
+          "aggregation": "occurrence",
+          "direction": "lower_is_better",
+          "expected_direction": "decrease",
+          "variants": {
+            "control": {
+              "n": 8,
+              "sum": 7,
+              "mean": 0.875
+            },
+            "ban_24h": {
+              "n": 7,
+              "sum": 5,
+              "mean": 0.7142857142857143
+            },
+            "tarpit": {
+              "n": 9,
+              "sum": 8,
+              "mean": 0.8888888888888888
+            }
+          },
+          "inference": {
+            "ban_24h": null,
+            "tarpit": null
+          },
+          "conversions_timeseries": null
+        }
+      ],
+      "arm_policies": {
+        "control": "{\"mode\": \"ban\", \"seconds\": 600}",
+        "ban_24h": "{\"mode\": \"ban\", \"seconds\": 86400}",
+        "tarpit": "{\"mode\": \"tarpit\", \"seconds\": 86400}"
+      },
+      "provenance": "lab",
+      "reconciliation": [
+        {
+          "metric": "bantime_returned",
+          "event": "returned",
+          "arm": "control",
+          "basis": "per_arm",
+          "flagsmith_sum": 7,
+          "host_sent": null,
+          "host_source": null,
+          "hosts_reporting": 0,
+          "host_complete": true,
+          "diff": null,
+          "within_tolerance": null
+        },
+        {
+          "metric": "bantime_returned",
+          "event": "returned",
+          "arm": "ban_24h",
+          "basis": "per_arm",
+          "flagsmith_sum": 5,
+          "host_sent": null,
+          "host_source": null,
+          "hosts_reporting": 0,
+          "host_complete": true,
+          "diff": null,
+          "within_tolerance": null
+        },
+        {
+          "metric": "bantime_returned",
+          "event": "returned",
+          "arm": "tarpit",
+          "basis": "per_arm",
+          "flagsmith_sum": 8,
+          "host_sent": null,
+          "host_source": null,
+          "hosts_reporting": 0,
+          "host_complete": true,
+          "diff": null,
+          "within_tolerance": null
+        },
+        {
+          "metric": "bantime_returned",
+          "event": "returned",
+          "arm": "all",
+          "basis": "all_arms",
+          "flagsmith_sum": 20,
+          "host_sent": null,
+          "host_source": null,
+          "hosts_reporting": 0,
+          "host_complete": true,
+          "diff": null,
+          "within_tolerance": null
+        }
+      ],
+      "reconciliation_tolerance": {
+        "absolute": 2,
+        "relative": 0.01,
+        "rule": "abs(diff) <= max(absolute, relative * host_sent)"
+      }
+    }
+  },
+  "aa": {
+    "state": "collecting",
+    "text": "Collecting data: Flagsmith has not computed inference for the A/A arms yet.",
+    "values": []
+  },
+  "hosts": [
+    {
+      "source": "host",
+      "name": "edge-2 (staging)",
+      "reachable": true,
+      "host_group": "staging",
+      "flag": "bantime_ssh_offender_policy",
+      "unit": "ip",
+      "time_scale": 360.0,
+      "tarpit": {
+        "peak_open_sockets": 6,
+        "open_sockets": 0
+      },
+      "independence": {
+        "identities": 187,
+        "networks": 81,
+        "largest_network": 5
+      }
+    },
+    {
+      "source": "host",
+      "name": "edge-aa",
+      "reachable": true,
+      "host_group": null,
+      "flag": "bantime_ssh_offender_policy_aa",
+      "unit": "ip",
+      "time_scale": 360.0,
+      "tarpit": {
+        "peak_open_sockets": 0,
+        "open_sockets": 0
+      },
+      "independence": {
+        "identities": 105,
+        "networks": 48,
+        "largest_network": 5
+      }
+    },
+    {
+      "source": "host",
+      "name": "edge-net",
+      "reachable": true,
+      "host_group": null,
+      "flag": "bantime_ssh_offender_policy_net24",
+      "unit": "net24",
+      "time_scale": 360.0,
+      "tarpit": {
+        "peak_open_sockets": 5,
+        "open_sockets": 0
+      },
+      "independence": {
+        "identities": 24,
+        "networks": 24,
+        "largest_network": 1
+      }
+    }
+  ],
+  "hosts_unreachable": 0,
+  "tarpit_open_sockets_total": 0,
+  "tarpit_peak_open_sockets_max": 6
+}
