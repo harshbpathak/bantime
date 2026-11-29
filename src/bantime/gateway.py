@@ -97,9 +97,6 @@ class SdkGateway:
         if self.local:
             kwargs["enable_local_evaluation"] = True
             kwargs["environment_refresh_interval_seconds"] = refresh_seconds
-            # Only the background document fetch uses this timeout in local mode; nothing in the
-            # ban path waits on it, so allow a slow Flagsmith time to answer.
-            kwargs["request_timeout_seconds"] = max(30, int(round(timeout)))
         if enable_events:
             kwargs["enable_events"] = True
             kwargs["event_processor_config"] = EventProcessorConfig(
@@ -107,6 +104,12 @@ class SdkGateway:
                 max_buffer_items=max_buffer,
             )
         self.client = Flagsmith(**kwargs)
+        if self.local:
+            # The SDK fetches the first document inside its constructor, and the in-process hook
+            # builds a gateway before it applies any ban, so that fetch keeps the short timeout
+            # (fail2ban kills the action after 60 s). Later background refreshes are off the ban
+            # path, so allow a slow Flagsmith time to answer.
+            self.client.request_timeout_seconds = max(30, int(round(timeout)))
         self._session = requests.Session()
         # Custom events go through an at-most-once sender (see events.py); exposures stay on the SDK.
         self.sender = None

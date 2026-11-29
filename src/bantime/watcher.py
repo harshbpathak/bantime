@@ -8,6 +8,7 @@ read-only status endpoint with host-side counters (never addresses).
 
 from __future__ import annotations
 
+import errno
 import json
 import logging
 import os
@@ -216,7 +217,17 @@ class Agent:
         self.knock_source = f"nflog group {self.cfg.watcher.nflog_group}"
         log.info("reading connection attempts from NFLOG group %d", self.cfg.watcher.nflog_group)
         while not self.stop.is_set():
-            for pkt in reader.read():
+            try:
+                packets = reader.read()
+            except OSError as exc:
+                if exc.errno == errno.ENOBUFS:  # the kernel dropped messages in a burst; keep reading
+                    log.warning("NFLOG receive buffer overran; some connection attempts were not seen")
+                    continue
+                # anything else ends the source: say so in the status file, which doctor checks
+                self.knock_source = f"FAILED: {exc.__class__.__name__}: {exc}"
+                log.exception("NFLOG read failed; connection attempts are no longer recorded")
+                return
+            for pkt in packets:
                 if pkt.dport == self.cfg.ssh_port:
                     self.q.put(("knock", pkt.src, pkt.sport, time.time()))
 

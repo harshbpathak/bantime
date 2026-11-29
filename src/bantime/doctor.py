@@ -118,8 +118,13 @@ def run(cfg) -> int:
                 if attempt == 2:
                     raise
                 time.sleep(2)
-        f = flags.get_flag(cfg.experiment.flag)
-        if getattr(f, "is_default", True):
+        from flagsmith.exceptions import FlagsmithFeatureDoesNotExistError
+
+        try:
+            f = flags.get_flag(cfg.experiment.flag)
+        except FlagsmithFeatureDoesNotExistError:  # the SDK raises for a missing flag
+            f = None
+        if f is None or getattr(f, "is_default", False):
             bad(f"flag {cfg.experiment.flag!r} not found in this environment", "run `bantime setup` with the owner key")
         else:
             try:
@@ -127,7 +132,14 @@ def run(cfg) -> int:
                 ui.ok(f"reachable; flag {cfg.experiment.flag!r} default = {p.describe()}")
             except pol.PolicyError as exc:
                 bad(f"flag {cfg.experiment.flag!r} has an invalid value: {exc}", 'use JSON like {"mode":"ban","seconds":600}')
-        if flags.is_feature_enabled(cfg.experiment.kill_switch_flag):
+        try:
+            kill_on = flags.is_feature_enabled(cfg.experiment.kill_switch_flag)
+        except FlagsmithFeatureDoesNotExistError:
+            kill_on = None
+        if kill_on is None:
+            bad(f"kill switch flag {cfg.experiment.kill_switch_flag!r} not found in this environment",
+                "run `bantime setup` with the owner key")
+        elif kill_on:
             ui.warn("kill switch is ON: this host applies the stock ban and enrols nobody")
         else:
             ui.ok("kill switch is off")

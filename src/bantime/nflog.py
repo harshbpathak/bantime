@@ -88,7 +88,7 @@ def parse_messages(buf: bytes) -> Iterator[Packet]:
         length, msg_type, _flags, _seq, _pid = NLMSG_HDR.unpack_from(buf, offset)
         if length < NLMSG_HDR.size:
             break
-        end = offset + length
+        end = min(offset + length, len(buf))  # a truncated message must not read past the buffer
         if msg_type == ((NFNL_SUBSYS_ULOG << 8) | NFULNL_MSG_PACKET):
             pos = offset + NLMSG_HDR.size + 4  # skip nfgenmsg
             payload = b""

@@ -1,6 +1,6 @@
 """Flagsmith Admin API client (control plane: organisation API key).
 
-Used by `bantime setup`, `aa`, `ship`, `report`, `trust` and the results board. Hosts never
+Used by `bantime setup`, `aa`, `killswitch`, `report` and the results board. Hosts never
 hold this key; they only hold an environment key (see gateway.py).
 
 Every endpoint here was checked against a running self-hosted Flagsmith with
@@ -42,7 +42,8 @@ class Admin:
 
     def call(self, method: str, path: str, body: Any = None, *, params: dict | None = None,
              ok: tuple[int, ...] = (200, 201, 202, 204)) -> requests.Response:
-        url = f"{self.base_url}/api/v1{path}"
+        # a pagination `next` link is already absolute
+        url = path if path.startswith(("http://", "https://")) else f"{self.base_url}/api/v1{path}"
         attempts = 3 if method == "GET" else 1  # only reads are retried: a write may have landed
         for attempt in range(attempts):
             try:
@@ -63,6 +64,18 @@ class Admin:
     def get(self, path: str, **kw) -> Any:
         return self.call("GET", path, **kw).json()
 
+    def get_all(self, path: str, params: dict | None = None, max_pages: int = 100) -> list[dict]:
+        """A list endpoint's items, following DRF `next` links so a long list is never cut at one page."""
+        body = self.get(path, params=params)
+        items = list(_items(body) or [])
+        for _ in range(max_pages):
+            nxt = body.get("next") if isinstance(body, dict) else None
+            if not nxt:
+                break
+            body = self.get(nxt)
+            items += _items(body) or []
+        return items
+
     def post(self, path: str, body: Any = None, **kw) -> Any:
         r = self.call("POST", path, body, **kw)
         return r.json() if r.content else None
@@ -72,22 +85,22 @@ class Admin:
 
     # ---------------------------------------------------------------- structure
     def organisations(self) -> list[dict]:
-        return _items(self.get("/organisations/"))
+        return self.get_all("/organisations/")
 
     def ensure_project(self, org_id: int, name: str) -> dict:
-        for p in _items(self.get("/projects/", params={"organisation": org_id})):
+        for p in self.get_all("/projects/", params={"organisation": org_id}):
             if p["name"] == name:
                 return p
         return self.post("/projects/", {"name": name, "organisation": org_id})
 
     def find_project(self, name: str) -> dict | None:
-        for p in _items(self.get("/projects/")):
+        for p in self.get_all("/projects/"):
             if p["name"] == name:
                 return p
         return None
 
     def environments(self, project_id: int) -> list[dict]:
-        return _items(self.get("/environments/", params={"project": project_id}))
+        return self.get_all("/environments/", params={"project": project_id})
 
     def ensure_environment(self, project_id: int, name: str) -> dict:
         for e in self.environments(project_id):
@@ -96,13 +109,13 @@ class Admin:
         return self.post("/environments/", {"name": name, "project": project_id})
 
     def ensure_server_key(self, env_key: str, name: str) -> str:
-        for k in _items(self.get(f"/environments/{env_key}/api-keys/")):
+        for k in self.get_all(f"/environments/{env_key}/api-keys/"):
             if k["name"] == name and k.get("active", True):
                 return k["key"]
         return self.post(f"/environments/{env_key}/api-keys/", {"name": name})["key"]
 
     def ensure_warehouse(self, env_key: str) -> dict:
-        conns = _items(self.get(f"/environments/{env_key}/warehouse-connections/"))
+        conns = self.get_all(f"/environments/{env_key}/warehouse-connections/")
         if conns:
             return conns[0]
         return self.post(f"/environments/{env_key}/warehouse-connections/",
@@ -110,7 +123,7 @@ class Admin:
 
     # ---------------------------------------------------------------- flags
     def find_feature(self, project_id: int, name: str) -> dict | None:
-        for f in _items(self.get(f"/projects/{project_id}/features/", params={"search": name})):
+        for f in self.get_all(f"/projects/{project_id}/features/", params={"search": name}):
             if f["name"] == name:
                 return f
         return None
@@ -124,12 +137,12 @@ class Admin:
                 "default_enabled": True, "description": description})
         fid = feat["id"]
         base = f"/projects/{project_id}/features/{fid}/mv-options/"
-        existing = {o.get("key"): o for o in _items(self.get(base))}
+        existing = {o.get("key"): o for o in self.get_all(base)}
         for key, value in options.items():
             if key not in existing:
                 self.post(base, {"feature": fid, "type": "unicode", "string_value": value,
                                  "default_percentage_allocation": 0, "key": key})
-        opts = {o["key"]: o["id"] for o in _items(self.get(base)) if o.get("key")}
+        opts = {o["key"]: o["id"] for o in self.get_all(base) if o.get("key")}
         return feat, opts
 
     def ensure_bool_flag(self, project_id: int, name: str, description: str = "") -> dict:
@@ -140,7 +153,7 @@ class Admin:
         return feat
 
     def env_feature_state(self, env_key: str, feature_id: int) -> dict:
-        states = _items(self.get(f"/environments/{env_key}/featurestates/", params={"feature": feature_id}))
+        states = self.get_all(f"/environments/{env_key}/featurestates/", params={"feature": feature_id})
         for st in states:
             if st.get("feature_segment") is None and st.get("identity") is None:
                 return st
@@ -152,7 +165,7 @@ class Admin:
 
     # ---------------------------------------------------------------- segments
     def segments(self, project_id: int) -> list[dict]:
-        return _items(self.get(f"/projects/{project_id}/segments/", params={"page_size": 999}))
+        return self.get_all(f"/projects/{project_id}/segments/", params={"page_size": 999})
 
     def ensure_segment(self, project_id: int, name: str, rules: list[dict], description: str = "",
                        update: bool = True) -> dict:
@@ -165,7 +178,7 @@ class Admin:
         return self.post(f"/projects/{project_id}/segments/", body)
 
     def segment_overrides(self, env_key: str, feature_id: int) -> list[dict]:
-        return [st for st in _items(self.get(f"/environments/{env_key}/featurestates/", params={"feature": feature_id}))
+        return [st for st in self.get_all(f"/environments/{env_key}/featurestates/", params={"feature": feature_id})
                 if st.get("feature_segment") is not None]
 
     def ensure_segment_override(self, env_key: str, feature_id: int, segment_id: int, value: str,
@@ -185,7 +198,7 @@ class Admin:
     # ---------------------------------------------------------------- metrics
     def ensure_metric(self, env_key: str, name: str, aggregation: str, direction: str, event: str,
                       description: str) -> dict:
-        for m in _items(self.get(f"/environments/{env_key}/experiment-metrics/", params={"q": name})):
+        for m in self.get_all(f"/environments/{env_key}/experiment-metrics/", params={"q": name}):
             if m["name"] == name:
                 return m
         return self.post(f"/environments/{env_key}/experiment-metrics/", {
@@ -195,7 +208,7 @@ class Admin:
     # ---------------------------------------------------------------- experiments
     def experiments(self, env_key: str, q: str | None = None) -> list[dict]:
         params = {"q": q} if q else None
-        return _items(self.get(f"/environments/{env_key}/experiments/", params=params))
+        return self.get_all(f"/environments/{env_key}/experiments/", params=params)
 
     def experiment(self, env_key: str, eid: int) -> dict:
         return self.get(f"/environments/{env_key}/experiments/{eid}/")
