@@ -189,6 +189,8 @@ def reconciliation_markdown(exp: dict) -> list[str]:
         ok = {True: "yes", False: "**NO**", None: "unknown"}[r["within_tolerance"]]
         if r["within_tolerance"] is None and r["host_sent"] is not None and not r["host_complete"]:
             ok = "unknown (a host was unreachable)"
+        if r.get("comparable") is False:
+            ok = "not comparable (each host sends its own returned for the same identity)"
         lines.append(f"| {r['metric']} | {arm} | {fs} | {host} | {r['host_source'] or 'n/a'} | {diff} | {ok} |")
     lines.append("")
     return lines

@@ -66,6 +66,25 @@ def test_reconciliation_unknown_without_hosts_and_partial_with_unreachable():
     assert r["host_sent"] == 30 and r["host_complete"] is False and r["within_tolerance"] is None
 
 
+def test_occurrence_with_two_hosts_on_one_flag_is_not_comparable():
+    """Lab run 12: edge-1 and edge-2 both serve the main flag and each sends its own `returned`
+    for an identity that came back to both, while Flagsmith's Occurrence sum counts the identity
+    once. That is not a loss, so no NO verdict; Count metrics are still compared."""
+    two = _hosts()
+    two.append({**copy.deepcopy(two[0]), "name": "host 1b"})
+    exp = results.annotate(_shaped(), two, "lab simulation")["experiments"]["main"]
+    ret = _rows(exp, "bantime_returned")
+    assert ret["control"]["host_sent"] == 60 and ret["control"]["hosts_reporting"] == 2
+    assert all(r["comparable"] is False and r["within_tolerance"] is None for r in ret.values())
+    knocks = _rows(exp, "bantime_knocks")
+    assert all(r["comparable"] is True for r in knocks.values())
+    assert knocks["tarpit"]["within_tolerance"] is False   # 2 x 50 host-side against Flagsmith's sum
+    md = "\n".join(report.reconciliation_markdown(exp))
+    assert "not comparable (each host sends its own returned for the same identity)" in md
+    one = results.annotate(_shaped(), _hosts(), "lab simulation")["experiments"]["main"]
+    assert all(r["comparable"] is True for r in _rows(one, "bantime_returned").values())
+
+
 def test_tolerance_rule():
     assert results._within(2, 10, True) is True
     assert results._within(3, 10, True) is False

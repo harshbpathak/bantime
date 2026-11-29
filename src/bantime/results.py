@@ -202,16 +202,23 @@ def _within(diff: float | None, host_sent: int | None, complete: bool) -> bool |
 
 
 def _row(metric: str, event: str, arm: str, basis: str, fs: float | None, host: int | None,
-         source: str | None, n_hosts: int, complete: bool) -> dict:
+         source: str | None, n_hosts: int, complete: bool, comparable: bool = True) -> dict:
+    """comparable=False: the two numbers do not count the same thing, so no tolerance verdict."""
     diff = None if fs is None or host is None else fs - host
     return {"metric": metric, "event": event, "arm": arm, "basis": basis, "flagsmith_sum": fs,
             "host_sent": host, "host_source": source, "hosts_reporting": n_hosts, "host_complete": complete,
-            "diff": diff, "within_tolerance": _within(diff, host, complete)}
+            "comparable": comparable, "diff": diff,
+            "within_tolerance": _within(diff, host, complete) if comparable else None}
 
 
 def reconcile(exp: dict, hosts: list[dict]) -> list[dict]:
     """Flagsmith's event sums beside the host-side counts, per metric and arm, plus one row per
-    metric across arms from the hosts' delivery counters. Subtraction only."""
+    metric across arms from the hosts' delivery counters. Subtraction only.
+
+    An Occurrence sum counts each converting identity once, but every host sends its own
+    `returned` for an identity it saw return. With more than one host on the flag the host count
+    can exceed Flagsmith's sum by design, so those rows are marked comparable=False and get no
+    tolerance verdict. Count metrics, and Occurrence with one host, are compared as before."""
     complete = not any(h.get("reachable") is False for h in hosts)
     mine = [h for h in hosts if h.get("reachable", True) is not False and h.get("flag") == exp.get("flag")]
     rows: list[dict] = []
@@ -219,6 +226,7 @@ def reconcile(exp: dict, hosts: list[dict]) -> list[dict]:
         if m["name"] not in METRIC_EVENTS:
             continue
         event, field = METRIC_EVENTS[m["name"]]
+        occurrence = m.get("aggregation") == "occurrence"
         fs_arms = {v: st.get("sum") for v, st in m["variants"].items()}
         host_arms: dict[str, int] = {}
         per_arm_hosts = 0
@@ -234,7 +242,8 @@ def reconcile(exp: dict, hosts: list[dict]) -> list[dict]:
         for v in arms:
             host = host_arms.get(v, 0) if per_arm_hosts else None
             rows.append(_row(m["name"], event, v, "per_arm", fs_arms.get(v), host,
-                             "per_arm_local" if per_arm_hosts else None, per_arm_hosts, complete))
+                             "per_arm_local" if per_arm_hosts else None, per_arm_hosts, complete,
+                             comparable=not (occurrence and per_arm_hosts > 1)))
         total, sources, n = 0, set(), 0
         for h in mine:
             ed = h.get("event_delivery")
@@ -249,7 +258,8 @@ def reconcile(exp: dict, hosts: list[dict]) -> list[dict]:
         known = [s for s in fs_arms.values() if s is not None]
         fs_total = sum(known) if known else None
         rows.append(_row(m["name"], event, "all", "all_arms", fs_total, total if n else None,
-                         "+".join(sorted(sources)) if sources else None, n, complete))
+                         "+".join(sorted(sources)) if sources else None, n, complete,
+                         comparable=not (occurrence and n > 1)))
     return rows
 
 
