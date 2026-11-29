@@ -4,7 +4,7 @@ Bantime is a fail2ban plug-in that lets a Flagsmith experiment choose how each n
 offender is punished, measures whether that attacker comes back, and ships the arm you roll
 out in Flagsmith into fail2ban's config as a reviewable diff.
 
-**Demo video:** _link to be added_
+**Demo video:** [youtu.be/vsg8wLx0Trc](https://youtu.be/vsg8wLx0Trc) (3:15, every result labelled LAB SIMULATION)
 
 **Live board:** [harshbpathak.github.io/bantime](https://harshbpathak.github.io/bantime/) (lab run 12 snapshot, labelled LAB SIMULATION)
 
