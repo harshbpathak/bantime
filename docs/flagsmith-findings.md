@@ -56,7 +56,9 @@ The same page's 95 % credible interval for that lift runs from −16.2 % to +2.8
 
 **Expected.** No "Confirmed" or rollout suggestion while the interval for the leading arm includes zero, or below a stated chance-to-win threshold. Or, at the least, wording that says the result is not yet conclusive.
 
-**What was not checked.** The rule the UI uses to show the banner (only two readings were seen, 65 % and 92 %, both with the banner), and whether newer versions or Flagsmith Cloud behave the same. Both should be checked before filing. An independent read-only check of the same experiments with `ulysses check` (another Toggle Wars entry) called both "not winning".
+**What was not checked.** The rule the UI uses to show the banner (only two readings were seen, 65 % and 92 %, both with the banner), and whether newer versions or Flagsmith Cloud behave the same. Both should be checked before filing.
+
+**Status.** Already reported for Flagsmith Cloud as [#9133](https://github.com/Flagsmith/flagsmith/issues/9133) (opened 26 November 2026 by another user). The self-hosted 2.295.2 and A/A evidence above was added there as a [comment](https://github.com/Flagsmith/flagsmith/issues/9133#issuecomment-7260098627) on 29 November 2026. An independent read-only check of the same experiments with `ulysses check` (another Toggle Wars entry) called both "not winning".
 
 **How Bantime works around it.** The report and board copy lift, interval and chance to win from the results endpoint and never show a verdict. The README and demo video show the banner beside the interval and read the interval.
 

@@ -655,7 +655,8 @@ In short:
   hour (about 75 % fewer password guesses reaching sshd in the lab), and a kill switch.
 - **What they get when enough attackers have enrolled:** a measured answer to "how long should I
   ban?", shipped as a one-line, reviewable change to fail2ban's config.
-- **What it gave Flagsmith:** two upstream findings from building it, one of which is a dashboard
+- **What it gave Flagsmith:** two findings from building it, one of them added as evidence to
+  [Flagsmith #9133](https://github.com/Flagsmith/flagsmith/issues/9133): a dashboard
   that recommends rolling out an arm of an A/A test
   ([below](#what-building-it-found-in-flagsmith)).
 
@@ -753,14 +754,16 @@ implements the SSH case.
 
 ### What building it found in Flagsmith
 
-Two findings for the Flagsmith team, drafted as issues in
+Two findings for the Flagsmith team, written up in
 [`docs/flagsmith-findings.md`](docs/flagsmith-findings.md):
 
 1. **The experiment page recommends rolling out an arm of an A/A test.** On self-hosted 2.295.2,
    Bantime's A/A experiment, two identical 10-minute bans, showed "92% Winner Probability
    Confirmed … Consider rolling out ban_10m_b to all users", while the same page's 95 % interval
    ran from −16.2 % to +2.8 %. The main experiment showed the same banner at 65 %.
-   ([screenshot](docs/img/flagsmith-aa-92-banner.png))
+   ([screenshot](docs/img/flagsmith-aa-92-banner.png)). The same banner bug had already been reported
+   on Flagsmith Cloud as [Flagsmith #9133](https://github.com/Flagsmith/flagsmith/issues/9133); Bantime added the self-hosted and A/A evidence
+   there ([comment](https://github.com/Flagsmith/flagsmith/issues/9133#issuecomment-7260098627)).
 2. **The Python SDK can store the same event batch more than once** when the server answers
    slowly, which inflates Count metrics. This is what inflated lab run 11, and Bantime's own event
    sender avoids it. In lab run 12, Flagsmith's event sums match what the hosts delivered exactly.
