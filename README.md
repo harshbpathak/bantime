@@ -58,6 +58,36 @@ of queued events (215 of 7,013 in the main experiment) were dropped by the hosts
 sender after a send with no confirmed reply. They are never re-sent, so Flagsmith's counts can
 only be slightly low, never inflated. Full tables are under [Results](#results).
 
+## What ships: one reviewable line in fail2ban's config
+
+When a person rolls an arm out in Flagsmith, `bantime ship` writes it into the sshd jail and
+commits it in `/etc/fail2ban` (or etckeeper's `/etc/.git`). This is the real diff from lab run
+12 on `edge-1` (commit `b961dd4`), where `ban_24h` was rolled out to demonstrate the path, not
+because it won:
+
+```diff
+--- a/etc/fail2ban/jail.d/bantime.local
++++ b/etc/fail2ban/jail.d/bantime.local
+@@ -1,4 +1,5 @@
+ # sshd jail written by `bantime init`. Re-run `bantime init` or `bantime ship` to change it.
++# shipped: ban_24h {"mode": "ban", "seconds": 86400} from flag bantime_ssh_offender_policy
+ # LAB: durations divided by time_scale = 360
+ [sshd]
+ enabled  = true
+@@ -7,6 +8,6 @@
+ logpath  = /var/log/auth.log
+ maxretry = 5
+ findtime = 30
+-bantime  = 2
++bantime  = 240
+ action   = bantime
+```
+
+The lab divides every duration by its time scale (360), so 600 s and 86,400 s appear as 2 and
+240. On a real host the time scale is 1 and the change is `bantime  = 600` to `bantime  = 86400`.
+The full transcript is in
+[`examples/lab-run-12/transcripts/ship.txt`](examples/lab-run-12/transcripts/ship.txt).
+
 ## Run it
 
 No Docker and no Flagsmith key needed: the results board on the recorded lab run 12 figures
@@ -87,9 +117,28 @@ key in `BANTIME_ADMIN_KEY`): `uv run python lab/run.py demo`, see
 ## The question
 
 Every server with a public IP gets brute-forced over SSH, and most owners answer with
-fail2ban, which ships `bantime = 10m`. Guides say to raise it to an hour or a day, or to swap
-the ban for a tarpit that holds the bot's connection open. Nobody we could find had measured
-which of these makes a bot stop coming back. Bantime is the app that measures it: it runs on
+fail2ban ([19.1k GitHub stars](https://github.com/fail2ban/fail2ban)). Its own config shows the
+open question. The default every jail inherits is a 10-minute ban
+([`jail.conf` line 103](https://github.com/fail2ban/fail2ban/blob/e5fdceffae601359bf6aec9e005c18968b9e3acb/config/jail.conf#L103),
+`bantime  = 10m`), yet the same file's `recidive` jail, for addresses that keep coming back,
+bans for a week
+([line 820](https://github.com/fail2ban/fail2ban/blob/e5fdceffae601359bf6aec9e005c18968b9e3acb/config/jail.conf#L820),
+`bantime  = 1w`). fail2ban itself expects longer bans to matter, and still ships ten minutes.
+
+Setup guides disagree:
+
+- [Linode / Akamai](https://www.akamai.com/cloud/guides/how-to-use-fail2ban-for-ssh-brute-force-protection/)
+  sets `bantime = 3600` for sshd: a flat hour.
+- [Hostinger](https://www.hostinger.com/tutorials/fail2ban-configuration/) sets `bantime = 3600`
+  with `bantime.increment = true`, so each repeat ban doubles.
+- [OneUptime](https://oneuptime.com/blog/post/2026-01-24-fail2ban-intrusion-prevention/view)
+  configures `bantime = 1h` doubling up to `1w`, and in its own best-practices section starts
+  at `bantime = 10m`.
+
+Others swap the ban for a tarpit that holds the bot's connection open, like
+[endlessh](https://github.com/skeeto/endlessh) (8.6k stars), which Bantime's third arm copies.
+Stars were counted on 29 November 2026. Nobody we could find had measured which of these makes
+a bot stop coming back. Bantime is the app that measures it: it runs on
 the protected server itself, as a fail2ban plug-in that hands every new offender to a
 Flagsmith experiment. Flagsmith picks one of three responses for that attacker, Bantime
 records whether the attacker comes back, and Flagsmith's results page says which response
