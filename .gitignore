@@ -26,3 +26,5 @@ Thumbs.db
 
 # internal planning notes, kept out of the public repo
 FuturePlan.md
+deploy/flagsmith/admin-key
+deploy/flagsmith/admin-login.json
