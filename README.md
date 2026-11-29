@@ -58,6 +58,10 @@ of queued events (215 of 7,013 in the main experiment) were dropped by the hosts
 sender after a send with no confirmed reply. They are never re-sent, so Flagsmith's counts can
 only be slightly low, never inflated. Full tables are under [Results](#results).
 
+With about 96 attackers per arm, this run could only have detected a drop of about 23
+percentage points. A real answer needs about 455 per arm for a 10-point drop:
+[what it takes, and how many servers together can get there](#what-it-takes-to-get-the-answer).
+
 ## What ships: one reviewable line in fail2ban's config
 
 When a person rolls an arm out in Flagsmith, `bantime ship` writes it into the sshd jail and
@@ -652,6 +656,70 @@ and no real-attacker data has been collected yet.
 
 It is meant to be left running on a real server, so the failure paths are part of the design;
 see [Privacy and safety](#privacy-and-safety).
+
+### What a server gets on day one, before any verdict
+
+Every offender gets one of the three policies, so two thirds of them get a 24-hour ban or the
+tarpit instead of ten minutes, and far fewer password guesses reach sshd. In lab run 12
+(LAB SIMULATION, Count metrics, Flagsmith's figures):
+
+| Arm | Guesses reaching sshd per attacker | Flagsmith lift vs ban_10m | Knocks per attacker | Flagsmith lift vs ban_10m |
+|---|---:|---|---:|---|
+| ban_10m (control) | 19.76 | baseline | 19.22 | baseline |
+| ban_24h | 4.69 | −76.3 % (−81.1 % to −71.5 %) | 8.23 | −57.2 % (−65.4 % to −49.0 %) |
+| tarpit | 5.07 | −74.3 % (−79.4 % to −69.3 %) | 8.97 | −53.3 % (−62.0 % to −44.7 %) |
+
+This is a side effect, not the answer. A blocked or held address cannot guess, so these numbers
+fall by construction, and they say nothing about whether the attacker comes back. That is why
+`returned` is the primary metric. But less brute-force traffic reaching sshd while the experiment
+runs is real, and the kill switch turns it all back to the stock ban in seconds.
+
+### What it takes to get the answer
+
+Lab run 12 enrolled about 96 attackers per arm. At a 65 % return rate, that is enough to detect a
+drop of about 23 percentage points and no smaller, so a flat result there says little. This is
+how many attackers per arm a real answer needs: two-sided, 80 % power, and α = 0.025 because two
+treatments are compared with one control. It is a two-proportion approximation for planning;
+Flagsmith's own inference is Bayesian.
+
+| Share returning under the 10-minute ban | Drop to detect | Attackers per arm | All three arms |
+|---:|---:|---:|---:|
+| 30 % | 10 points | 356 | 1,068 |
+| 50 % | 10 points | 470 | 1,410 |
+| 65 % | 10 points | 455 | 1,365 |
+| 50 % | 15 points | 206 | 618 |
+| 50 % | 5 points | 1,895 | 5,685 |
+
+The real return rate and the number of new attacking addresses a host sees per day have not been
+measured; they are the first two numbers a real host produces (`fail2ban-client status sshd`,
+`bantime report`). Days needed = attackers needed ÷ new offenders enrolled per day, plus 24 hours
+for the last ones to have a chance to return. One host may take weeks for a 10-point answer; a
+few dozen hosts on one Flagsmith project would take days. Reproduce the table with
+[`scripts/power.py`](scripts/power.py).
+
+### Answer it together: a shared experiment
+
+One server is too slow to answer this; many small ones are not. Bantime already supports
+several hosts on one Flagsmith project: the same flag and experiment, a `--host-group` trait per
+fleet, and Flagsmith pooling every exposure into one result. A shared run would look like this:
+
+- A coordinator runs `bantime setup` once on a Flagsmith project with Experimentation and hands
+  each participant a server-side environment key.
+- Each participant installs with the one-line installer, runs `bantime init` with that key, their
+  own salt and their own `--host-group`. The kill switch is one flag for the whole project and
+  stays with the coordinator; a participant leaves at any time with `install.sh --uninstall`.
+- Attacker addresses never leave any host. Each participant's salt is their own, so hashed
+  identities cannot be linked across participants, and the coordinator sees only hashes,
+  counts and a host-group name.
+- Results are read once enough attackers have enrolled, using the table above, and published
+  with the A/A and /24 checks beside them.
+
+Two limits apply. A server-side key can send any event, so the coordinator has to trust
+participants, and a per-host-group breakdown is the check for one fleet skewing the result. The
+same attacker hitting two participants counts as two units, which the /24 check and the
+clustering caveat in [Honest limitations](#honest-limitations) already cover. This has not run
+yet: it is the route to a real answer, and fail2ban users can sign up with the
+[join the shared experiment](.github/ISSUE_TEMPLATE/join-shared-experiment.md) issue form.
 
 ## Creativity
 
