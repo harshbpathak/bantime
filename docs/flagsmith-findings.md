@@ -42,6 +42,26 @@ I did not check whether the server side of `/v1/events` already reads a client i
 
 ---
 
+## 2. The experiment page says "Winner Probability Confirmed" and recommends a rollout on an A/A test
+
+**Versions.** Self-hosted Flagsmith 2.295.2, experiment results page, primary metric an Occurrence metric marked "↓ should decrease".
+
+**What happens.** Bantime runs an A/A experiment: two arms that apply the same 10-minute ban, with the hypothesis on the page saying "any 'winner' here is noise". After 206 identities (100 / 106), Flagsmith's page showed a green banner:
+
+> **92% Winner Probability Confirmed.** ban_10m_b is outperforming Control by -6.7% with 92% probability of being the best variant. Consider rolling out ban_10m_b to all users.
+
+The same page's 95 % credible interval for that lift runs from −16.2 % to +2.8 %, so it includes zero. The main experiment shows the same kind of banner at **65%** ("Consider rolling out ban_24h to all users"), with an interval of −24.7 % to +16.5 %. Screenshots: [`img/flagsmith-aa-92-banner.png`](img/flagsmith-aa-92-banner.png), [`img/flagsmith-main-65-banner.png`](img/flagsmith-main-65-banner.png).
+
+**Why it matters.** A reader who trusts the banner ships a do-nothing change. "Confirmed" and "Consider rolling out" read as a verdict, while the page's own interval says there is no detectable difference. An A/A test is exactly where a dashboard should say "no winner".
+
+**Expected.** No "Confirmed" or rollout suggestion while the interval for the leading arm includes zero, or below a stated chance-to-win threshold. Or, at the least, wording that says the result is not yet conclusive.
+
+**What was not checked.** The rule the UI uses to show the banner (only two readings were seen, 65 % and 92 %, both with the banner), and whether newer versions or Flagsmith Cloud behave the same. Both should be checked before filing. An independent read-only check of the same experiments with `ulysses check` (another Toggle Wars entry) called both "not winning".
+
+**How Bantime works around it.** The report and board copy lift, interval and chance to win from the results endpoint and never show a verdict. The README and demo video show the banner beside the interval and read the interval.
+
+---
+
 ## Checked and left out
 
 - **`srm_p_value` is always null for experiments created through the Admin API.** Not filed. Bantime reads `srm_p_value` from the results payload (`src/bantime/results.py:74`) and it was null in every run, which is documented in the README limitations. But I could not find where Flagsmith computes it: the public GitHub code search needs a sign-in, a web search returned nothing Flagsmith-specific, and there is no Flagsmith Experimentation server source in the installed packages. Without the code, "API-created experiments never get it" could equally be "needs a minimum sample", "needs a setting the API body does not set", or "not computed yet when read". A reproduction with the UI-created and API-created experiment side by side, on the same traffic, would be needed before filing.

@@ -645,6 +645,20 @@ fixed ban time with no answer; there is no other assignment or statistics code i
 
 ## Impact
 
+In short:
+
+- **Who it is for:** anyone running fail2ban on an SSH server, from one hobby VPS to a fleet.
+  33,443 Debian machines alone report fail2ban installed to Debian's opt-in popularity contest
+  ([popcon](https://popcon.debian.org/by_inst), read 29 November 2026; a volunteer sample, so a
+  lower bound).
+- **What they get today:** a one-line install, two thirds of attackers held longer from the first
+  hour (about 75 % fewer password guesses reaching sshd in the lab), and a kill switch.
+- **What they get when enough attackers have enrolled:** a measured answer to "how long should I
+  ban?", shipped as a one-line, reviewable change to fail2ban's config.
+- **What it gave Flagsmith:** two upstream findings from building it, one of which is a dashboard
+  that recommends rolling out an arm of an A/A test
+  ([below](#what-building-it-found-in-flagsmith)).
+
 The question comes up every time someone sets up a VPS, and the usual answer is a guess.
 Bantime turns it into a result measured on the attackers that actually reach your hosts, and
 the result lands as a one-line change to `jail.d/bantime.local` that any fail2ban user can
@@ -720,6 +734,36 @@ same attacker hitting two participants counts as two units, which the /24 check 
 clustering caveat in [Honest limitations](#honest-limitations) already cover. This has not run
 yet: it is the route to a real answer, and fail2ban users can sign up with the
 [join the shared experiment](.github/ISSUE_TEMPLATE/join-shared-experiment.md) issue form.
+
+### Beyond SSH bans
+
+The pattern is not specific to SSH. Security settings are usually set once, by guesswork, and
+never tested, because the "users" are attackers and nobody experiments on them. Bantime shows the
+pieces that make it safe to do:
+
+- a salted hash as the identity, so no address leaves the host;
+- an Occurrence metric with a delay, read before the treatment can hide it, so no arm wins by
+  construction;
+- a fail-safe to the stock setting on any flag error or a failed treatment, and a kill switch;
+- shipping the chosen arm as a reviewable config diff.
+
+The same shape fits other settings that are guessed today, such as a web login's lockout length,
+a rate limit's threshold or a WAF rule's action. That would be new code for each: Bantime only
+implements the SSH case.
+
+### What building it found in Flagsmith
+
+Two findings for the Flagsmith team, drafted as issues in
+[`docs/flagsmith-findings.md`](docs/flagsmith-findings.md):
+
+1. **The experiment page recommends rolling out an arm of an A/A test.** On self-hosted 2.295.2,
+   Bantime's A/A experiment, two identical 10-minute bans, showed "92% Winner Probability
+   Confirmed … Consider rolling out ban_10m_b to all users", while the same page's 95 % interval
+   ran from −16.2 % to +2.8 %. The main experiment showed the same banner at 65 %.
+   ([screenshot](docs/img/flagsmith-aa-92-banner.png))
+2. **The Python SDK can store the same event batch more than once** when the server answers
+   slowly, which inflates Count metrics. This is what inflated lab run 11, and Bantime's own event
+   sender avoids it. In lab run 12, Flagsmith's event sums match what the hosts delivered exactly.
 
 ## Creativity
 
