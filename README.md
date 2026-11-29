@@ -1,36 +1,26 @@
 # Which ban actually makes SSH bots go away?
 
-Every server with a public IP gets brute-forced over SSH, and most owners answer with
-fail2ban, which ships `bantime = 10m`. Guides say to raise it to an hour or a day, or to swap
-the ban for a tarpit that holds the bot's connection open. Nobody we could find had measured
-which of these makes a bot stop coming back. Bantime is the app that measures it: it runs on
-the protected server itself, as a fail2ban plug-in that hands every new offender to a
-Flagsmith experiment. Flagsmith picks one of three responses for that attacker, Bantime
-records whether the attacker comes back, and Flagsmith's results page says which response
-works. When a person rolls the winner out on the same flag, `bantime ship` writes it into the
-server's fail2ban config as a reviewable diff. The server is the app, the attackers are its
-traffic, and the config change is what ships.
-
-### At a glance
-
 Bantime is a fail2ban plug-in that lets a Flagsmith experiment choose how each new SSH
 offender is punished, measures whether that attacker comes back, and ships the arm you roll
 out in Flagsmith into fail2ban's config as a reviewable diff.
 
-| Arm | What the attacker's address gets |
-|---|---|
-| `ban_10m` (control) | fail2ban's stock 10-minute ban (`{"mode": "ban", "seconds": 600}`) |
-| `ban_24h` | a 24-hour ban (`{"mode": "ban", "seconds": 86400}`) |
-| `tarpit` | 24 hours in an endless SSH banner that never finishes, endlessh style (`{"mode": "tarpit", "seconds": 86400}`) |
+**Demo video:** _link to be added_
 
-Judges: the quickest full path is `uv run python lab/run.py demo` (see
-[Quick start: the lab](#quick-start-the-lab)). It needs Docker, uv, and a self-hosted
-Flagsmith 2.295.2 with Experimentation at `http://localhost:8000` plus an organisation API key
-in `BANTIME_ADMIN_KEY`. Without Flagsmith, `uv run pytest` runs the unit suite.
+**Live board:** [harshbpathak.github.io/bantime](https://harshbpathak.github.io/bantime/) (lab run 11 snapshot, labelled LAB SIMULATION)
 
-No Docker and no Flagsmith? See the results board on the recorded lab run 11 figures in two
-commands (the snapshot needs no key and is labelled LAB SIMULATION throughout; how it was built
-is in `examples/lab-run-11/make_snapshot.py`):
+## Positive control (PLANTED)
+
+Bots built to react to their treatment, on a separate Flagsmith environment, to check that the
+pipeline detects an effect that is known to be there.
+
+<!-- bantime:planted:start -->
+_Planted positive control: results pending. Run with `lab/run.py planted`; the table is copied from `.run/lab/planted/report/report.md`, labelled PLANTED._
+<!-- bantime:planted:end -->
+
+## Run it
+
+No Docker and no Flagsmith key needed: the results board on the recorded lab run 11 figures
+(labelled LAB SIMULATION throughout; built by `examples/lab-run-11/make_snapshot.py`).
 
 ```sh
 uv sync
@@ -38,17 +28,39 @@ uv run bantime board --snapshot examples/lab-run-11/board.json --bind 127.0.0.1
 # open http://127.0.0.1:8150/  (add ?film for the large-type recording view)
 ```
 
-_Demo video: link to be added._
+The full lab (Docker, uv, a self-hosted Flagsmith with Experimentation and an organisation API
+key in `BANTIME_ADMIN_KEY`): `uv run python lab/run.py demo`, see
+[Quick start: the lab](#quick-start-the-lab). Without Flagsmith, `uv run pytest` runs the unit suite.
 
-_Live board: link to be added._
+## Track 01 at a glance
+
+| Track 01 asks for | Bantime |
+|---|---|
+| A hypothesis | Pre-registered in the Flagsmith experiment before Start: a 24-hour ban or an endless tarpit lowers the share of attackers that come back more than 24 hours later, compared with the stock 10-minute ban ([Pre-registered](#pre-registered)) |
+| Versions behind a flag | One multivariate flag, `bantime_ssh_offender_policy`, with three JSON policies: `ban_10m` (control), `ban_24h`, `tarpit` |
+| A metric from real events | `returned` (Occurrence, primary), from the NFLOG knock every new SSH attempt produces before any ban acts; `knock` and `guess` (Count) as secondaries |
+| Results you can explain | Lift, interval and chance to win computed by Flagsmith and copied as is; an A/A experiment and a one-unit-per-/24 copy as checks on the instrument; a planted positive control; when Flagsmith says "collecting data", the report and board say so too |
 
 ![The Bantime results board on the lab run 11 snapshot: 352 attackers enrolled across three arms, Flagsmith still collecting data, every block labelled LAB SIMULATION](docs/img/board-light.png)
 
-Status: the code and its unit tests are complete for one host and the lab. One lab run (lab
-run 11) produced a captured Flagsmith report. No real server has run it, so there are no
-real-attacker results. The planted positive control (`lab/run.py planted`) is built but has
-not been run, so it has no results either. See
-[State of the project](#state-of-the-project-and-handover).
+## The question
+
+Every server with a public IP gets brute-forced over SSH, and most owners answer with
+fail2ban, which ships `bantime = 10m`. Guides say to raise it to an hour or a day, or to swap
+the ban for a tarpit that holds the bot's connection open. Nobody we could find had measured
+which of these makes a bot stop coming back. Bantime is the app that measures it: it runs on
+the protected server itself, as a fail2ban plug-in that hands every new offender to a
+Flagsmith experiment. Flagsmith picks one of three responses for that attacker, Bantime
+records whether the attacker comes back, and Flagsmith's results page says which response
+works. When a person rolls the chosen arm out on the same flag, `bantime ship` writes it into the
+server's fail2ban config as a reviewable diff. The server is the app, the attackers are its
+traffic, and the config change is what ships.
+
+| Arm | What the attacker's address gets |
+|---|---|
+| `ban_10m` (control) | fail2ban's stock 10-minute ban (`{"mode": "ban", "seconds": 600}`) |
+| `ban_24h` | a 24-hour ban (`{"mode": "ban", "seconds": 86400}`) |
+| `tarpit` | 24 hours in an endless SSH banner that never finishes, endlessh style (`{"mode": "tarpit", "seconds": 86400}`) |
 
 ### Pre-registered
 
@@ -64,11 +76,11 @@ anyone presses Start:
   log before any ban or redirect acts on it.
 - Secondary metrics: `bantime_knocks` and `bantime_guesses`, both Count, lower is better.
 - Checks on the instrument: an A/A experiment (two identical 10-minute bans on their own flag
-  and namespace; any "winner" there is noise) and the same comparison with one unit per /24,
+  and namespace; any difference there is noise) and the same comparison with one unit per /24,
   because one botnet can rotate through many addresses in one /24.
 - Positive control: `lab/run.py planted` runs bots that were built to react to their
   treatment, on a separate Flagsmith environment, to check that the pipeline detects an effect
-  that is known to be there. Not run yet.
+  that is known to be there. Result: see [Positive control (PLANTED)](#positive-control-planted) above.
 
 ## How it works
 
@@ -147,7 +159,7 @@ uv run python lab/run.py demo                         # fresh experiments, 4 ser
 uv run python lab/run.py failsafe                     # Flagsmith down, trusted network, tarpit cap
 uv run python lab/run.py killswitch on|off|status
 uv run python lab/run.py ship --variant ban_24h       # complete the main experiment, ship on edge-1
-uv run python lab/run.py planted                      # PLANTED positive control (not run yet)
+uv run python lab/run.py planted                      # PLANTED positive control (result: top of this README)
 uv run python lab/run.py status
 uv run python lab/run.py down
 ```
@@ -175,7 +187,8 @@ treatment arm still gets some returns. The run uses its own Flagsmith environmen
 (`BT_PLANTED_ENVIRONMENT`, default `Planted`) with only the main experiment, runs for
 `--planted-seconds`, starts no board, labels every output PLANTED, writes to
 `.run/lab/planted/`, and never updates this README. Run `up` afterwards to put the servers back
-on the main lab environment. It has not been run yet, so there are no planted results.
+on the main lab environment. Its result goes in [Positive control (PLANTED)](#positive-control-planted)
+at the top of this README.
 
 The board is at <http://localhost:8150> while the lab is up. The lab integration tests run with
 the lab up: `BANTIME_LAB=1 uv run pytest -m lab` (they also need `BANTIME_ADMIN_KEY` for the
@@ -250,84 +263,11 @@ add `--flag bantime_ssh_offender_policy_net24 --unit net24`. When every host pas
 
 ## CLI reference
 
-`bantime [--version] [--config CONFIG] <command>`. `--config` defaults to `$BANTIME_CONFIG` or
-`/etc/bantime/bantime.toml`. `--version` prints `bantime 0.1.0`.
-
-### Host commands
-
-| Command | What it does | Options (defaults) |
-|---|---|---|
-| `init` | Writes config, salt, nft file, fail2ban action, jail and `fail2ban.d`, three systemd units; trusts `$SSH_CLIENT`/`$SSH_CONNECTION`; on a real host loads nft, enables the units and restarts fail2ban. Needs `--root` on non-POSIX systems. | `--flagsmith-url` (required, `/api/v1/` appended), `--env-key` (required, server-side), `--flag bantime_ssh_offender_policy`, `--unit ip` (`ip` or `net24`), `--namespace ""`, `--host-group production`, `--trusted CIDR` (repeatable), `--salt VALUE` (visible in the process list) or `--salt-file PATH` (mode must not be readable or writable by every user; installed to `/etc/bantime/salt`); the two are mutually exclusive; with neither, an installed salt is kept, else one is generated; a different salt given over an installed one replaces it with a warning, `--auth-log` (auto: `/var/log/auth.log`, `/var/log/secure`, else `journal`), `--kernel-log FILE` (knocks from the kernel log instead of NFLOG), `--time-scale 1.0` (lab only), `--tarpit-delay 10.0`, `--request-timeout 5.0`, `--stats-bind 127.0.0.1:9922`, `--root DIR` (render only), `--no-systemd`, `--no-trust-ssh-client` |
-| `hook ban\|unban <ip>` | Called by fail2ban. `ban` tries the watcher socket, else decides in-process; prints one JSON line with hashes only. `unban` does nothing. | `--jail sshd` (accepted, unused), `--in-process` |
-| `tarpit` | Runs the tarpit listener (`[tarpit]` config). | none |
-| `watch` | Runs the recorder, kill-switch poll, status endpoint and hook socket. | none |
-| `firewall apply\|remove\|show` | Loads the `inet bantime` table (keeping live bans), deletes it, or prints it. | none |
-| `release <ip>` | Removes one address from the ban and tarpit sets. | none |
-| `status` | Arms, events sent and dropped, tarpit sockets, kill switch, from the watcher's status file; a config-only view when the watcher is not running. | `--json` |
-| `independence` | How many exposed identities share a /24, from `state.db`. | `--json` |
-| `doctor` | Checks config, salt, SSH-client trust, the nft table, the fail2ban jail action, the tarpit port, watcher freshness, Flagsmith reachability and flag value, and the kill switch; exit 1 on any failure. | none |
-| `ship` | Mirrors the value the flag now serves (or `--policy`) into `jail.d/bantime.local` and the config file in use (`--config` / `$BANTIME_CONFIG`, never writing env overrides into it), prints the diff, commits only those files (the config only when it is in the same repository) if the jail file is in a git repository (`/etc/fail2ban/.git` or etckeeper's `/etc/.git`), reloads the sshd jail. Refuses while this host's probe identity is still in a running experiment or the flag is disabled. | `--fixed` (stop asking Flagsmith), `--policy JSON`, `--no-commit`, `--no-reload` |
-
-### Owner commands (organisation API key)
-
-Shared options: `--flagsmith-url` (`$BANTIME_FLAGSMITH_URL` or `http://localhost:8000`),
-`--api-key` (`$BANTIME_ADMIN_KEY`), `--project` (`$BANTIME_PROJECT` or `bantime`),
-`--environment` (`$BANTIME_ENVIRONMENT` or `Production`).
-
-| Command | What it does | Options (defaults) |
-|---|---|---|
-| `setup` | Creates or finds everything in [Flagsmith setup](#flagsmith-setup); optionally starts the experiments; prints the host `init` line. Safe to re-run. | `--trusted CIDR` (repeatable, needs `--salt-file`), `--salt-file`, `--start`, `--label` (experiment name suffix), `--only main\|aa\|net24` (repeatable, default all), `--write-json FILE` (keys and ids; private) |
-| `report` | Fetches results from Flagsmith; reconciles Flagsmith's event sums with what the hosts sent; writes `report.md`, `report.json`, `board.json` (the board payload, for `board --snapshot`) and `share-card.svg` (1200x630); optionally replaces the README results block. | `--table` (print only the blog-ready results table), `--refresh`, `--wait 90`, `--label "live traffic"`, `--note`, `--hosts URL` (repeatable), `--hosts-file`, `--out .run/report`, `--update-readme PATH`, `--block results-live\|results-lab` (default `results-lab` when the label contains "lab") |
-| `aa` | Prints the A/A experiment and its status line. | `--refresh` |
-| `killswitch on\|off\|status` | Sets or reads `bantime_kill_switch` for the environment. | none |
-| `board` | Serves the results board, live from Flagsmith with the organisation key, or from a `board.json` with no key. Payload contract: `docs/board-payload.md`. | `--snapshot PATH` (serve a `board.json` written by `report`; re-read when it changes), `--hosts URL` (repeatable), `--label live`, `--note`, `--refresh-every 0` (minimum 300 s when set), `--port 8150`, `--bind 0.0.0.0` |
+Full command reference: [docs/cli.md](docs/cli.md)
 
 ## Configuration
 
-`/etc/bantime/bantime.toml` (mode 0600), written by `init`. `BANTIME_ENV_KEY` and
-`BANTIME_FLAGSMITH_URL` override it on load.
-
-| Section | Key | Default | Meaning |
-|---|---|---|---|
-| `flagsmith` | `api_url` | from `--flagsmith-url` | Flagsmith API base |
-| | `environment_key` | `""` | server-side key |
-| | `request_timeout` | 5.0 | SDK timeout; in local mode the first document fetch (which the in-process hook waits on) uses this, later background refreshes use max(30, this) |
-| | `local_evaluation` | true | takes effect only with a `ser.` key |
-| | `environment_refresh` | 10.0 | document refresh, seconds |
-| | `events_url` | `""` | empty derives `<host>/api/` from `api_url` |
-| `experiment` | `flag` | `bantime_ssh_offender_policy` | |
-| | `unit` | `ip` | `ip` or `net24` |
-| | `namespace` | `""` | identity prefix (`aa` on the A/A host) |
-| | `kill_switch_flag` | `bantime_kill_switch` | |
-| | `host_group` | `production` | sent as trait `bt_host_group` |
-| | `return_window` | 86400 | real seconds, divided by `time_scale` |
-| | `mode` | `experiment` | `fixed` after `ship --fixed` |
-| | `fixed_policy` | `""` | policy JSON for fixed mode |
-| `policy` | `default_seconds` | 600 | stock ban for fallback and kill switch; shipping a ban winner overwrites it |
-| | `time_scale` | 1.0 | lab only |
-| | `min_seconds` | 1.0 | floor after scaling |
-| `tarpit` | `port` / `bind` | 2222 / `0.0.0.0` | |
-| | `max_clients` / `max_per_source` | 1024 / 16 | total cap is lowered to fit RLIMIT_NOFILE |
-| | `delay` / `line_max` | 10.0 / 32 | |
-| `watcher` | `nflog_group` | 7 | |
-| | `auth_log` | auto-detected | file path or `journal` |
-| | `kernel_log` | `""` | non-empty switches knocks to kernel-log parsing |
-| | `dedupe_seconds` / `pending_seconds` | 180.0 / 900.0 | |
-| | `killswitch_poll` | 5.0 | |
-| | `status_file` | `/run/bantime/agent.json` | `tarpit.json` sits beside it |
-| | `stats_bind` | `127.0.0.1:9922` | empty disables |
-| | `max_buffered_events` | 50000 | |
-| | `hook_socket` | `/run/bantime/hook.sock` | mode 0600 |
-| `privacy` | `salt_file` / `state_db` | `/etc/bantime/salt` / `/var/lib/bantime/state.db` | |
-| | `retention` | 259200 | 3 days; state purge and fail2ban `dbpurgeage` |
-| `trusted` | `networks` | `127.0.0.0/8`, `::1/128`, plus `--trusted` and the SSH client | never banned, never enrolled, not logged |
-| `ssh` | `port` | 22 | |
-
-Fixed in the rendered jail: `maxretry = 5`, `findtime = 10m`, `action = bantime`. In the lab
-(`time_scale` other than 1) `findtime` is scaled too, with a floor of 30 seconds
-(`LAB_FINDTIME_FLOOR` in `install.py`), because the bots' password bursts are not time-scaled. The systemd
-units are `bantime-firewall` (oneshot, before fail2ban), `bantime-tarpit` (MemoryMax 256M,
-LimitNOFILE 8192, ProtectSystem=strict) and `bantime-watch` (MemoryMax 256M).
+Full configuration reference: [docs/configuration.md](docs/configuration.md)
 
 ## Flagsmith setup
 
@@ -357,7 +297,7 @@ organisation API key.
 | Segment | Rule | Used for |
 |---|---|---|
 | `trusted-networks` | trait `bt_net_plain` IN the hashed trusted /24s (20 per condition) | an `{"mode": "allow"}` override on each policy flag, priority 0, created before the experiments start. Flagsmith writes an experiment's rollout override after existing overrides, so a trusted network is never banned and never enrolled. Ranges wider than /16 are refused; IPv6 trusted ranges are enforced on the host only. |
-| `production-servers` | trait `bt_host_group == production` | a staged override of the winner before Complete (not exercised yet). Every host left on the default group matches it, so it stages anything only if some hosts get another `--host-group`. |
+| `production-servers` | trait `bt_host_group == production` | a staged override of the chosen arm before Complete (not exercised yet). Every host left on the default group matches it, so it stages anything only if some hosts get another `--host-group`. |
 
 ### Experiments
 
@@ -465,10 +405,15 @@ fixed ban time with no answer; there is no other assignment or statistics code i
   local against 315 ms remote per call, measured on the shared lab Flagsmith).
 - Shipping through Flagsmith's Complete action on the same flag, mirrored into fail2ban by
   `bantime ship`.
+- A static copy of the board for GitHub Pages: `bantime board --snapshot board.json --export DIR`
+  writes it from a `board.json` with no Flagsmith key, so a public page never holds a key.
 - A self-hosted Flagsmith with Experimentation and its own Postgres as the events store.
 - A separate Flagsmith environment (`Planted`) for the positive control, so its experiment and
-  identities never mix with the main lab run (built, not run yet).
+  identities never mix with the main lab run (result: see [Positive control (PLANTED)](#positive-control-planted)).
 - Every Flagsmith object above is created by API in `bantime setup`.
+- A drafted upstream finding for the Flagsmith team, from building this:
+  [docs/flagsmith-findings.md](docs/flagsmith-findings.md) (the Python SDK's event retries can
+  store the same batch more than once and inflate Count metrics).
 
 ## Impact
 
@@ -493,10 +438,6 @@ attempts that reach sshd would favour it too, because a tarpitted address never 
 `returned` counts a new attempt anywhere, read from the packet log before any rule acts on it.
 
 The A/A run and the /24 experiment are there to show how far to trust the main result.
-
-## Demo video
-
-_Demo video: link to be added._
 
 ## Privacy and safety
 
@@ -553,11 +494,6 @@ answer can come out inconclusive. If it does, the results block will say so.
 The 24-hour window costs a day. Only addresses first exposed at least 24 hours before the
 result is read can count as `returned`, so the last day of a run adds exposures but no returns.
 
-In local evaluation the hosts do not read traits back, so each host times the 24 hours from
-when it first applied a policy to that address. An address that returns only to a host where
-it never tripped the jail is counted only if that host's pending buffer (900 seconds) catches a
-later exposure. Both effects make `returned` a little conservative, in every arm alike.
-
 The tarpit arm lasts 24 hours, the same as the long ban, so the two differ only in holding the
 connection versus dropping it. Change `seconds` in the flag value to test another length.
 
@@ -577,30 +513,30 @@ row. It has not been run against a lab with the new sender yet.
 "staged" override there covers the whole default fleet unless some hosts are given another
 `--host-group`.
 
-Known bugs and gaps, found in the code:
+Known bugs and gaps that matter most for reading the results (the rest are in
+[docs/known-gaps.md](docs/known-gaps.md)):
 
-- In local mode the hook re-sends `bt_first_<flag>` on every ban; harmless, but the trait means
-  nothing in that mode.
-- `hook --jail` is accepted and ignored.
 - `srm_p_value` is always null for API-created experiments, so no sample-ratio warning can be
   shown.
-- The tarpit listens on `0.0.0.0:2222`; only the nft table stops direct connections, so if the
-  table is removed while the tarpit runs, the port is open.
-- While the kill switch is on, an attacker's first return is still marked in `state.db` but its
-  `returned` event is suppressed, so that return is lost for good when the switch goes off
-  (`watcher.py`, `_emit`).
-- The hook socket server reads a request line with no timeout, so a client that connects and
-  sends nothing holds that handler thread.
-- In local mode the kill-switch poll reads the cached environment document, so while Flagsmith
-  is down it can go stale without any warning.
+- The tarpit has to listen on all addresses for nft's redirect to reach it. It checks every 10 s
+  that the `inet bantime` table exists and stops listening while it is gone, so after the table
+  is removed the port can stay reachable for up to 10 s.
+- In local evaluation the hosts do not read traits back, so each host times the 24 hours from
+  when it first applied a policy to that address. An address that returns only to a host where
+  it never tripped the jail is counted only if that host's pending buffer (900 seconds) catches a
+  later exposure. Both effects make `returned` a little conservative, in every arm alike.
 
 Fixed, each with a test that found it: the in-process hook's first document fetch now uses
 the short request timeout instead of at least 30 seconds (fail2ban kills the action at 60);
 `doctor` reports a missing flag as missing rather than as Flagsmith unreachable; the NFLOG
 thread survives ENOBUFS and reports `FAILED` in the status file on any other read error instead
 of dying silently; a truncated netlink message no longer raises; the Admin API list calls
-follow pagination. Fixed earlier: `init --help` now prints plain ASCII on the Windows console,
-and the lab integration test checks the right bot address.
+follow pagination; returns suppressed while the kill switch is on are no longer lost; the hook
+socket drops a silent client after 5 s and is created 0600 under the umask; local mode reports
+`killswitch.stale_seconds` when the environment document stops refreshing; the tarpit closes its
+listener while the nft table is missing, and `doctor` warns; `doctor` closes its Flagsmith client
+even when the check fails. Fixed earlier: `init --help` now prints plain ASCII on the Windows
+console, and the lab integration test checks the right bot address.
 
 ## Testing
 
@@ -608,26 +544,31 @@ and the lab integration test checks the right bot address.
 uv run pytest
 ```
 
-Result of the last full run: `228 passed, 8 skipped in 5.53s` (236 tests collected). The
-project sets `addopts = "-q"`, so `pytest -q` prints only dots; plain `uv run pytest` prints
-that summary line.
+Result of the last full run (on Windows): `271 passed, 9 skipped in 12.42s` (280 tests
+collected). The project sets `addopts = "-q"`, so `pytest -q` prints only dots; plain
+`uv run pytest` prints that summary line.
 
 | File | Tests |
 |---|---:|
 | `tests/test_admin.py` | 13 |
+| `tests/test_board_export.py` | 7 |
 | `tests/test_bots.py` | 13 |
 | `tests/test_cli.py` | 28 |
-| `tests/test_doctor.py` | 17 |
+| `tests/test_doctor.py` | 19 |
 | `tests/test_events.py` | 6 |
 | `tests/test_gateway.py` | 23 |
 | `tests/test_hook.py` | 17 |
 | `tests/test_identity_policy.py` | 20 |
 | `tests/test_install_extra.py` | 10 (1 skipped off POSIX: file modes) |
 | `tests/test_install_report.py` | 11 |
+| `tests/test_install_script.py` | 15 (needs bash; skipped otherwise) |
 | `tests/test_lab_integration.py` | 6 (skipped without the lab) |
 | `tests/test_nflog.py` | 9 |
+| `tests/test_open_bugs.py` | 12 (1 skipped off Linux: the hook socket) |
 | `tests/test_outcomes.py` | 7 |
 | `tests/test_parsing_nft.py` | 13 |
+| `tests/test_pipeline_e2e.py` | 4 |
+| `tests/test_provision_setup.py` | 4 |
 | `tests/test_report_board.py` | 12 |
 | `tests/test_ship.py` | 5 |
 | `tests/test_state.py` | 5 |
@@ -635,10 +576,12 @@ that summary line.
 | `tests/test_watcher.py` | 10 |
 | `tests/test_watcher_threads.py` | 8 (1 skipped off Linux: the hook socket) |
 
-Of the eight skipped tests in that run (on Windows), six need the Docker lab and Flagsmith
-(`BANTIME_LAB=1 uv run pytest -m lab`), one checks POSIX file modes and one needs a Unix
-socket. Still untested: `provision.run_setup` has no unit test, the NFLOG socket's open and
-bind are only faked, and the hook socket test runs only on Linux.
+Of the nine skipped tests in that run, six need the Docker lab and Flagsmith
+(`BANTIME_LAB=1 uv run pytest -m lab`), one checks POSIX file modes and two need a Unix
+socket. `provision.run_setup` and the full host pipeline are now covered in-process, without
+Docker or Flagsmith: `tests/test_provision_setup.py` runs `bantime setup` against an in-memory
+Admin API, and `tests/test_pipeline_e2e.py` runs a ban through to the report. Still untested:
+the NFLOG socket's open and bind are only faked, and the hook socket tests run only on Linux.
 
 ## Project layout
 
@@ -674,34 +617,16 @@ deploy/flagsmith/   self-hosted Flagsmith compose, Caddy TLS, .env.example
 deploy/board/       board Dockerfile
 docs/DEPLOY.md      running it on real servers
 docs/board-payload.md  the /api/board and board.json contract
+docs/cli.md, docs/configuration.md, docs/known-gaps.md  reference pages
+docs/flagsmith-findings.md  drafted upstream finding for Flagsmith
+examples/lab-run-11/  board snapshot of lab run 11
+scripts/            host install script
 tests/              unit tests and the lab integration tests
 ```
 
-## State of the project and handover
-
-Built and unit-tested: the ban hook, identities, nft enforcement, the event rules and sender,
-the tarpit, the safety paths, `init` (including `--salt-file`), report shaping, reconciliation
-and snapshot output, the board server, the SDK gateway, the Admin API client, `doctor`, the
-watcher threads, the state purge, CLI dispatch, the reactive bots' decision rule and `ship`
-(diff, config path, commit scope, etckeeper repository). Ran in the lab: one
-full report from Flagsmith (lab run 11); a later run (lab run 12) completed both attack waves
-but its report step failed when Flagsmith refused the connection. Built but not run: the planted
-positive control (`lab/run.py planted`). Not done: a real fleet, a deployed Flagsmith and
-public board, real-attacker results, a computed A/A result, the published package and the demo
-video.
-
-Before sharing the folder, rotate the organisation API key used in the lab and do not copy
-`.run/` or `lab/hosts.env`: they hold the server-side key and the lab salt in plain text.
-The current runner writes no key to `lab/.env`, but a `lab/.env` left by an older run may
-still hold the organisation key. Read the hackathon's own rules on disclosures before
-submitting.
-
-The handover documents:
-
-- [Features.md](Features.md): every feature with its entry point, files, status and Flagsmith features, and the spec items not built.
-- [Decision.md](Decision.md): the architectural decisions and why.
-- [Flow.md](Flow.md): how a ban, an event and a result move through the system.
-- `docs/DEPLOY.md`: running it on real servers.
+Design docs: [Features.md](Features.md) (every feature, its files and status),
+[Decision.md](Decision.md) (the architectural decisions and why), [Flow.md](Flow.md) (how a
+ban, an event and a result move through the system).
 
 ## License
 
