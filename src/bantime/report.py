@@ -112,7 +112,7 @@ def markdown(shaped: dict, label: str, note: str = "", host_stats: list[dict] | 
             ref = (shaped.get("refresh") or {}).get(key)
             if ref and not ref.get("results_as_of_moved"):
                 out += [f"_Flagsmith did not finish a fresh computation for this experiment during the report; "
-                        f"the numbers above are as of {exps[key].get('results_as_of') or 'never'}._", ""]
+                        f"the numbers above are as of {exps[key].get('results_as_of') or 'not computed yet'}._", ""]
             out += reconciliation_markdown(exps[key])
     aa = aa_status(shaped)
     out += [f"**A/A status:** {aa['text']}", ""]
@@ -239,7 +239,7 @@ def blog_table(shaped: dict) -> str:
             continue
         m = _primary(exp)
         out += [f"**{exp['title']}**, `{m['name'] if m else 'bantime_returned'}` as Flagsmith reports it "
-                f"(results as of {exp.get('results_as_of') or 'never'})", ""]
+                f"(results as of {exp.get('results_as_of') or 'not computed yet'})", ""]
         out.append("| Arm | Policy JSON | Identities | Returned (sum/n) | Lift | 95% interval | Chance to win | Provenance |")
         out.append("|---|---|---:|---:|---:|---|---:|---|")
         for r in table_rows(exp):
@@ -280,16 +280,16 @@ def share_card(shaped: dict, label: str) -> str:
         el.append(f'<text x="60" y="300" font-family="{sans}" font-size="34" fill="#59636e" font-style="italic">'
                   f'{COLLECTING}: no experiment results in Flagsmith yet</text>')
     else:
-        cols = [(60, "Arm"), (300, "Policy"), (640, "Identities"), (800, "Returned"), (950, "Lift"), (1060, "Chance to win")]
+        cols = [(60, "Arm"), (270, "Policy"), (600, "Identities"), (730, "Returned"), (860, "Lift"), (995, "Chance to win")]
         y = 240
         el.append(f'<text x="60" y="{y - 30}" font-family="{sans}" font-size="20" fill="#59636e">'
-                  f'{_x(exp["title"])}: bantime_returned, results as of {_x(exp.get("results_as_of") or "never")}</text>')
+                  f'{_x(exp["title"])}: bantime_returned, results as of {_x(exp.get("results_as_of") or "not computed yet")}</text>')
         for x, h in cols:
             el.append(f'<text x="{x}" y="{y + 10}" font-family="{sans}" font-size="20" font-weight="700" fill="#1f2328">{h}</text>')
         el.append(f'<rect x="60" y="{y + 24}" width="1080" height="2" fill="#d1d9e0"/>')
         y += 72
         for r in table_rows(exp)[:4]:
-            vals = [(r["arm"], sans, 24), (r["policy"], mono, 16), (r["identities"], sans, 24),
+            vals = [(r["arm"], sans, 24), (r["policy"], mono, 14), (r["identities"], sans, 24),
                     (r["returned"], sans, 24), (r["lift"], sans, 24), (r["chance_to_win"], sans, 24)]
             for (x, _h), (v, fam, size) in zip(cols, vals):
                 if v == COLLECTING:

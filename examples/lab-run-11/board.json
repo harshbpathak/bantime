@@ -2,11 +2,11 @@
   "version": "0.1.0",
   "data_source": "lab simulation, lab run 11",
   "note": "Scripted bots in Docker, time compressed (1 real hour = 10 s). Identities and returns as recorded in the README from Flagsmith's results; knock and guess sums omitted (inflated).",
-  "generated_epoch": 1795951231,
+  "generated_epoch": 1795952278,
   "mode": "snapshot",
   "snapshot_of": {
     "label": "lab simulation, lab run 11",
-    "generated_epoch": 1795951231,
+    "generated_epoch": 1795952278,
     "results_as_of": {
       "main": null,
       "aa": null,

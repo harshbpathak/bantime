@@ -92,6 +92,12 @@ def build() -> dict:
 
 
 if __name__ == "__main__":
-    out = Path(__file__).with_name("board.json")
-    out.write_text(json.dumps(build(), indent=2) + "\n", encoding="utf-8")
-    print(f"wrote {out}")
+    from bantime.report import blog_table, share_card
+
+    here = Path(__file__).parent
+    board = build()
+    (here / "board.json").write_text(json.dumps(board, indent=2) + "\n", encoding="utf-8")
+    shaped = {"experiments": board["experiments"]}
+    (here / "share-card.svg").write_text(share_card(shaped, LABEL), encoding="utf-8")
+    (here / "results.md").write_text(blog_table(shaped) + "\n", encoding="utf-8")
+    print(f"wrote board.json, share-card.svg and results.md in {here}")
