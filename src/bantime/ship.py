@@ -90,7 +90,7 @@ def plan_ship(cfg: C.Config, p: pol.Policy, *, root: Path, fixed: bool) -> tuple
     else:
         new = copy.deepcopy(cfg)
     if p.mode == "ban":
-        new.policy.default_seconds = p.seconds
+        new.policy.default_seconds = int(p.seconds) if float(p.seconds).is_integer() else p.seconds
     if fixed:
         new.experiment.mode = "fixed"
         new.experiment.fixed_policy = p.to_json()
