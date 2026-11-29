@@ -627,10 +627,14 @@
       const rec = Array.isArray(exp.reconciliation) ? exp.reconciliation : null;
       if (!rec || !rec.length) return;
       const bad = rec.filter((r) => r && r.within_tolerance === false).length;
+      const judged = rec.filter((r) => r && r.within_tolerance === true).length;
+      const unknown = rec.length - bad - judged;
       sec.appendChild(h("div", { cls: "recon" },
         h("h3", {}, "Reconciliation: " + (exp.title || exp.key) + " ", hostTag(), " ", fsTag()),
         h("p", { cls: "small " + (bad ? "warnline" : "muted") },
           bad ? bad + " row" + (bad > 1 ? "s are" : " is") + " out of tolerance: Flagsmith's sum and what the hosts sent disagree." :
+            !judged ? "No host-sent counts in this data, so no row can be checked yet." :
+            unknown ? judged + " of " + rec.length + " rows are within tolerance; the rest cannot be checked." :
             "Every row is within tolerance: Flagsmith stored what the hosts sent.",
           tolText(exp.reconciliation_tolerance !== undefined ? exp.reconciliation_tolerance : d.reconciliation_tolerance) ? " Tolerance: " + tolText(exp.reconciliation_tolerance !== undefined ? exp.reconciliation_tolerance : d.reconciliation_tolerance) + "." : "",
           rec.some((r) => r && r.host_complete === false) ? " Some hosts did not answer, so host counts may be partial and those rows cannot be judged." : ""),
