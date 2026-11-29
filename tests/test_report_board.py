@@ -156,7 +156,7 @@ def test_report_markdown_has_reconciliation_and_results_table():
     assert ('| ban_10m (control) | `{"mode": "ban", "seconds": 600}` | 60 | 30/60 | baseline | baseline | '
             'baseline | lab |') in table
     assert "| tarpit | `{\"mode\": \"tarpit\", \"seconds\": 86400}` | 55 | 11/55 | -60.0% | -80.0% to -30.0% | 99.0% | lab |" in table
-    assert "| ban_24h | `{\"mode\": \"ban\", \"seconds\": 86400}` | 58 | 20/58 | collecting data | collecting data | collecting data | lab |" in table
+    assert "| ban_24h | `{\"mode\": \"ban\", \"seconds\": 86400}` | 58 | 20/58 | Flagsmith returned null. | Flagsmith returned null. | Flagsmith returned null. | lab |" in table
     low = md.lower()
     assert "winner" not in low and "significant" not in low
 
@@ -167,7 +167,7 @@ def test_share_card_is_valid_svg_with_provenance():
     root = ET.fromstring(svg.split("?>", 1)[1])
     assert root.tag.endswith("svg") and root.get("width") == "1200" and root.get("height") == "630"
     assert "LAB SIMULATION" in svg and "Which ban makes SSH bots go away?" in svg
-    assert "collecting data" in svg and "99.0%" in svg
+    assert "Flagsmith: null" in svg and "99.0%" in svg   # the share card's short form of "Flagsmith returned null."
     assert "href" not in svg and "@import" not in svg and "<image" not in svg   # self-contained
     assert "PLANTED" in report.share_card(shaped, "planted run")
     empty = report.share_card({"experiments": {}}, "live traffic")

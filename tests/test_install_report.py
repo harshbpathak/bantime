@@ -104,7 +104,8 @@ def test_shape_and_report_copy_flagsmith_numbers():
     assert "| tarpit | 55 | 20.0% (11/55) | 0.91 |" in md
     assert "-60.0% | -80.0% to -30.0% | 99.0% |" in md
     assert "better than control" not in md and "winner" not in md.lower()
-    assert "collecting data" in md and "at most once" in md
+    assert "Flagsmith returned null." in md and "at most once" in md
+    assert "Flagsmith reports \"collecting data\"" not in md and "| collecting data |" not in md
 
 
 def test_readme_block_replacement(tmp_path):

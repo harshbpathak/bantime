@@ -413,7 +413,7 @@ def test_results_and_report_copy_flagsmith_numbers():
     assert "50.0% (30/60)" in md and "34.5% (20/58)" in md and "20.0% (11/55)" in md
     # inference copied verbatim; arms without inference say so instead of a home-made number
     assert "-60.0%" in md and "-80.0% to -30.0%" in md and "99.0%" in md
-    assert re.search(r"bantime_returned \(primary\) \| ban_24h \| collecting data", md)
+    assert re.search(r"bantime_returned \(primary\) \| ban_24h \| Flagsmith returned null\.", md)
     tarpit = exp["metrics"][0]["inference"]["tarpit"]
     assert (tarpit["lift"], tarpit["ci_low"], tarpit["ci_high"], tarpit["chance_to_win"]) == (-0.6, -0.8, -0.3, 0.99)
     # reconciliation is subtraction against the host's counts
@@ -430,4 +430,4 @@ def test_results_and_report_copy_flagsmith_numbers():
     assert t2 == tarpit
     assert shaped2["experiments"]["main"]["metrics"][0]["inference"]["ban_24h"] is None
     assert "98.2% (54/55)" in md2 and "-60.0%" in md2 and "99.0%" in md2
-    assert re.search(r"bantime_returned \(primary\) \| ban_24h \| collecting data", md2)
+    assert re.search(r"bantime_returned \(primary\) \| ban_24h \| Flagsmith returned null\.", md2)

@@ -87,7 +87,7 @@ def experiment_markdown(exp: dict) -> list[str]:
     for m in exp["metrics"]:
         for v, inf in m["inference"].items():
             if inf is None:
-                lines.append(f"| {m['name']} ({m['role']}) | {arm_label(key, v)} | collecting data | | |")
+                lines.append(f"| {m['name']} ({m['role']}) | {arm_label(key, v)} | {NULL_INFERENCE} | | |")
             else:
                 lines.append(f"| {m['name']} ({m['role']}) | {arm_label(key, v)} | {_signed_pct(inf['lift'])} | "
                              f"{_signed_pct(inf['ci_low'])} to {_signed_pct(inf['ci_high'])} | "
@@ -103,9 +103,10 @@ def markdown(shaped: dict, label: str, note: str = "", host_stats: list[dict] | 
     start, end = markers(block) if block else (START, END)
     out = [start, "", f"**Data source: {label}.**" + (f" {note}" if note else ""), ""]
     out.append("Every number below was copied from Flagsmith's experiment results endpoint by "
-               "`bantime report`; lower is better for all three metrics. Flagsmith reports "
-               f"\"collecting data\" until each arm has {MIN_IDENTITIES} identities (and, for the "
-               f"Occurrence metric, {MIN_CONVERSIONS} conversions).")
+               "`bantime report`; lower is better for all three metrics. Flagsmith computes no "
+               f"inference (lift, interval, chance to win) until each arm has {MIN_IDENTITIES} identities "
+               f"(and, for the Occurrence metric, {MIN_CONVERSIONS} conversions); where it computed none, "
+               f"the tables say \"{NULL_INFERENCE}\"")
     out.append("")
     exps = shaped.get("experiments", {})
     if any("reconciliation" not in e for e in exps.values()):
@@ -123,7 +124,8 @@ def markdown(shaped: dict, label: str, note: str = "", host_stats: list[dict] | 
                         f"the numbers above are as of {exps[key].get('results_as_of') or 'not computed yet'}._", ""]
             out += reconciliation_markdown(exps[key])
     aa = aa_status(shaped)
-    out += [f"**A/A status:** {aa['text']}", ""]
+    aa_text = f"{NULL_INFERENCE} No inference for the A/A arms yet." if aa["state"] == "collecting" else aa["text"]
+    out += [f"**A/A status:** {aa_text}", ""]
     if host_stats:
         out += independence_markdown(host_stats)
     out += [end]
@@ -209,6 +211,7 @@ def reconciliation_markdown(exp: dict) -> list[str]:
 PROVENANCE_TITLES = {"live": "LIVE TRAFFIC", "lab": "LAB SIMULATION", "planted": "PLANTED"}
 QUESTION = "Which ban makes SSH bots go away?"
 COLLECTING = "collecting data"
+NULL_INFERENCE = "Flagsmith returned null."   # the owner's wording wherever Flagsmith computed no inference
 
 
 def _primary(exp: dict) -> dict | None:
@@ -223,20 +226,20 @@ def table_rows(exp: dict) -> list[dict]:
     rows = []
     for v in arms:
         st = m.get("variants", {}).get(v)
-        returned = f"{int(st['sum'] or 0)}/{st['n']}" if st and st.get("n") else COLLECTING
+        returned = f"{int(st['sum'] or 0)}/{st['n']}" if st and st.get("n") else NULL_INFERENCE
         if v == "control":
             lift = interval = ctw = "baseline"
         else:
             inf = m.get("inference", {}).get(v)
             if inf is None or inf.get("chance_to_win") is None:
-                lift = interval = ctw = COLLECTING
+                lift = interval = ctw = NULL_INFERENCE
             else:
                 lift = _signed_pct(inf["lift"])
                 interval = f"{_signed_pct(inf['ci_low'])} to {_signed_pct(inf['ci_high'])}"
                 ctw = _pct(inf["chance_to_win"])
         ident = exp.get("identities", {}).get(v)
         rows.append({"arm": arm_label(exp["key"], v), "policy": policies.get(v, "n/a"),
-                     "identities": COLLECTING if ident is None else str(ident), "returned": returned,
+                     "identities": NULL_INFERENCE if ident is None else str(ident), "returned": returned,
                      "lift": lift, "interval": interval, "chance_to_win": ctw,
                      "provenance": exp.get("provenance", "live")})
     return rows
@@ -304,7 +307,9 @@ def share_card(shaped: dict, label: str) -> str:
             vals = [(r["arm"], sans, 24), (r["policy"], mono, 14), (r["identities"], sans, 24),
                     (r["returned"], sans, 24), (r["lift"], sans, 24), (r["chance_to_win"], sans, 24)]
             for (x, _h), (v, fam, size) in zip(cols, vals):
-                if v == COLLECTING:
+                if v == NULL_INFERENCE:   # too wide for a share-card cell
+                    v = "Flagsmith: null"
+                if v in (COLLECTING, "Flagsmith: null"):
                     size, fill, style = 16, "#59636e", ' font-style="italic"'
                 else:
                     fill, style = "#1f2328", ""
