@@ -23,7 +23,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install .
-      - run: bantime board --snapshot examples/lab-run-11/board.json --export site
+      - run: bantime board --snapshot examples/lab-run-12/board.json --export site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

@@ -10,7 +10,7 @@ from bantime import board
 from bantime.cli import main as cli_main
 
 ROOT = Path(__file__).resolve().parents[1]
-SNAPSHOT = ROOT / "examples" / "lab-run-11" / "board.json"
+SNAPSHOT = ROOT / "examples" / "lab-run-12" / "board.json"
 
 
 @pytest.fixture
